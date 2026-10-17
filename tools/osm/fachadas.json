@@ -1,0 +1,299 @@
+{
+  "_doc": {
+    "que": "Fichas de los edificios con fachada dibujada a mano. tools/osm/build.mjs las pega en data/<zona>.json y js/fachadas3d.js las dibuja con un dibujante genérico. tools/osm/ficha.mjs baja una foto de Street View y le pide a Ollama que complete una ficha nueva (queda con revisar: true hasta que alguien la mire).",
+    "ficha": "id, nombre, zona (clave de regions.mjs), osm {way|rel}, alto (m de los muros), mira (lugar del mapa al que da el frente), porche (m de pórtico: los muros van detrás), suelo (edificio|plaza|agua), origen (frente|centro: desde dónde se miden las piezas), fachada, piezas, fuente, revisar.",
+    "medidas": "Todo en metros. En las fachadas, y se mide desde el piso. En las piezas: d = a lo largo del frente (positivo a la derecha mirando al edificio), f = hacia adentro del edificio (negativo = hacia la calle), y = centro de la pieza (en las cúpulas, su base), ys = igual pero medido desde el techo (alto). d puede ser {\"frente\": 0.2} (fracción del largo del frente) y ancho puede ser \"frente\".",
+    "fachada": {
+      "color": "color del muro",
+      "moldura": "color de molduras (se puede escribir \"moldura\" en cualquier color de la ficha)",
+      "piedra": "{juntas: separación de las hiladas (0 = sin), manchas: 0..0.1} textura de piedra; sin piedra = color liso",
+      "paso": "separación entre ejes de ventanas; margen: lo que queda libre en cada punta",
+      "cornisas": "[{y, alto, color}]",
+      "almohadillado": "{hasta, paso} sillares marcados en el basamento",
+      "pilastras": "{y0, y1, ancho, color} entre cada eje de ventanas",
+      "columnas": "{y0, y1, ancho} columnas adosadas (con sombra) entre los ejes",
+      "aberturas": "[{y0, y1, ancho, arco, marco, grosorMarco, fondo, vidrio, antepecho, balcon, fronton}] una por eje; un color puede ser {color, cada, desde} para alternar",
+      "oculos": "[{x?, y, r, marco, fondo}] ojos de buey (sin x: uno por eje)",
+      "rejas": "{y, alto, color}",
+      "balaustrada": "{y0, y1, color}",
+      "frente": "{aberturas: [{x|[x...], ...}], oculos: [{x, ...}]} sólo en el frente principal, con x medido desde el centro del frente; los lados usan las aberturas por eje",
+      "remate": "{x0, x1, y, alto, borde, grosorBorde} remate curvo",
+      "reloj": "{x, y, r, marco, fondo}"
+    },
+    "piezas": {
+      "techo": "{ys, color} tapa plana",
+      "mansarda": "{ys, alto, entrada, color} techo inclinado alrededor de todo el borde",
+      "muro": "{ys0, ys1, entrada, fachada} muro vertical alrededor de todo el borde, metido `entrada` m",
+      "caja": "{ancho, alto, fondo, color, d, f, y|ys, giro, fijo, fachada} fijo = alineada al mundo; con fachada se dibujan los cuatro lados",
+      "cilindro": "{r0, r1, alto, color, lados, abierto, fachada}",
+      "cupula": "{r, escalaY, color}",
+      "esfera": "{r, color}",
+      "cono": "{r, alto, lados, color}",
+      "fronton": "{ancho, alto, fondo, f, y, color} frontón macizo",
+      "plano": "{ancho, alto, dibujo|fachada} cartel plano; dibujo: {forma: triangulo|curva|panuelo|reja, color, borde, grosorBorde, alto, relieve}",
+      "columnata": "{n, ancho, margen, f, y, alto, r0, r1, color, capitel: {ancho, alto}}",
+      "escalinata": "{n, ancho, alto, fondo, f, paso, estrecha, color}",
+      "boveda": "{r, largo, escala, color} medio cilindro acostado a lo largo del frente",
+      "anillo": "{n, r, y, ancho, dibujo} planos en el piso alrededor del centro",
+      "bandera": "{alto}",
+      "dosAguas": "{alto, color, cumbrera: paralela|perpendicular, vuelo} techo a dos aguas sobre todo el edificio",
+      "huella": "en la cabecera de la ficha: {en: [lat, lon]} en lugar de osm, para siluetas sin id (Overture); mira también puede ser {en: [lat, lon]}"
+    }
+  },
+  "fichas": [
+    {
+      "id":"rosada","nombre":"Casa Rosada","zona":"ba","osm":{"way":185738988},"alto":20,"mira":"Pirámide de Mayo",
+      "fuente": "fotos de la calle (v14.5); la altura es aproximada",
+      "fachada": {
+        "color": "#c58779",
+        "moldura": "#e7c6b6",
+        "piedra": {"juntas":0,"manchas":0.06},
+        "paso": 5.2,
+        "margen": 1.5,
+        "cornisas": [{"y":6.4,"alto":0.4},{"y":12.6,"alto":0.35},{"y":17.8,"alto":0.7}],
+        "pilastras": {"y0":6.8,"y1":17.8,"ancho":0.5},
+        "aberturas": [{"y0":0.4,"y1":5.2,"ancho":2.3,"arco":true,"marco":"moldura","fondo":"#4a3c3a"},{"y0":7.6,"y1":11.8,"ancho":1.5,"arco":true,"marco":"moldura","fondo":"#3f3a3c","vidrio":"#8b7c78","balcon":"#3a3030"},{"y0":13.4,"y1":16.8,"ancho":1.3,"marco":"moldura","fondo":"#3f3a3c","vidrio":"#8b7c78","antepecho":"moldura"}],
+        "balaustrada": {"y0":18.5,"y1":20}
+      },
+      "piezas": [
+        {"tipo":"mansarda","alto":3.2,"entrada":2.6,"color":"#5d6863"},
+        {"tipo":"techo","ys":0.05,"color":"#5d6863"},
+        {"tipo":"plano","ancho":18,"alto":26,"f":-1.2,"y":13,"nota":"cuerpo central con el gran arco, el frontón con el reloj","fachada":{"color":"#c58779","moldura":"#e7c6b6","piedra":{"juntas":0,"manchas":0.05},"frente":{"aberturas":[{"x":0,"y0":0,"y1":10,"ancho":6,"arco":true,"marco":"moldura","fondo":"#3a2e2e","grosorMarco":0.5},{"x":[-6,6],"y0":7.6,"y1":11.8,"ancho":1.5,"arco":true,"marco":"moldura","fondo":"#3f3a3c"},{"x":[-6,6],"y0":13.4,"y1":16.8,"ancho":1.3,"marco":"moldura","fondo":"#3f3a3c"},{"x":[-2.5,0,2.5],"y0":13.2,"y1":17.2,"ancho":1.4,"arco":true,"marco":"moldura","fondo":"#3f3a3c","balcon":"#3a3030"}]},"cornisas":[{"y":12.6,"alto":0.35},{"y":17.8,"alto":0.8}],"balaustrada":{"y0":18.6,"y1":20},"remate":{"x0":-6,"x1":6,"y":20,"alto":7.5,"borde":"moldura","grosorBorde":0.35},"reloj":{"x":0,"y":22.2,"r":1.2,"marco":"moldura","fondo":"#f4f0e6"}}},
+        {"tipo":"caja","ancho":18,"alto":20,"fondo":1.1,"f":-0.6,"y":10,"color":"#c58779"},
+        {"tipo":"caja","ancho":18.4,"alto":0.6,"fondo":1.5,"f":-0.6,"y":20,"color":"#e7c6b6"},
+        {"tipo":"bandera","f":3,"y":24.5,"alto":9},
+        {"tipo":"cilindro","d":{"frente":0.2},"f":6,"ys":1.5,"r0":4.2,"r1":4.2,"alto":3,"lados":20,"color":"#c58779","nota":"las dos cúpulas de las esquinas sobre la plaza"},
+        {"tipo":"cupula","d":{"frente":0.2},"f":6,"ys":3,"r":4.4,"escalaY":1.15,"color":"#6d8579"},
+        {"tipo":"cilindro","d":{"frente":0.2},"f":6,"ys":8.9,"r0":0.6,"r1":0.9,"alto":1.6,"lados":8,"color":"#6d8579"},
+        {"tipo":"cilindro","d":{"frente":0.82},"f":6,"ys":1.5,"r0":4.2,"r1":4.2,"alto":3,"lados":20,"color":"#c58779"},
+        {"tipo":"cupula","d":{"frente":0.82},"f":6,"ys":3,"r":4.4,"escalaY":1.15,"color":"#6d8579"},
+        {"tipo":"cilindro","d":{"frente":0.82},"f":6,"ys":8.9,"r0":0.6,"r1":0.9,"alto":1.6,"lados":8,"color":"#6d8579"}
+      ]
+    },
+    {
+      "id":"cabildo","nombre":"Cabildo","zona":"ba","osm":{"way":293947112},"alto":11,"mira":"Pirámide de Mayo",
+      "fuente": "fotos de la calle (v14.5); la altura de la torre es aproximada",
+      "fachada": {
+        "color": "#f1eee6",
+        "moldura": "#ffffff",
+        "piedra": {"juntas":0,"manchas":0.04},
+        "paso": 4.4,
+        "margen": 0.6,
+        "aberturas": [{"y0":0,"y1":4.4,"ancho":3.2,"arco":true,"fondo":"#d9d4c8"},{"y0":0.6,"y1":3.3,"ancho":1.5,"fondo":"#2f5e44"},{"y0":5.6,"y1":9.4,"ancho":3,"arco":true,"fondo":"#dcd7cb"},{"y0":5.8,"y1":8.6,"ancho":1.4,"fondo":"#2f5e44"}],
+        "cornisas": [{"y":5,"alto":0.4,"color":"#e8e4da"},{"y":9.9,"alto":0.5,"color":"#e8e4da"}],
+        "rejas": {"y":6.4,"alto":0.9,"color":"#2b2b2b"},
+        "balaustrada": {"y0":10.3,"y1":11,"color":"#f6f4ee"}
+      },
+      "piezas": [
+        {"tipo":"mansarda","alto":1.6,"entrada":4,"color":"#a65a3c"},
+        {"tipo":"techo","ys":0.05,"color":"#a65a3c"},
+        {"tipo":"caja","ancho":5.4,"alto":15,"fondo":5.4,"f":3.2,"ys":5.5,"color":"#f3f0e8","nota":"la torre del reloj","fachada":{"color":"#f1eee6","piedra":{"juntas":0,"manchas":0.03},"reloj":{"x":0,"y":4.2,"r":1,"marco":"#e2ddd0","fondo":"#fbfaf6"},"frente":{"aberturas":[{"x":0,"y0":7.6,"y1":11.6,"ancho":1.8,"arco":true,"marco":"#e6e1d4","fondo":"#5a5a58"}]},"cornisas":[{"y":6.6,"alto":0.4,"color":"#e8e4da"},{"y":12.4,"alto":0.5,"color":"#e8e4da"}]}},
+        {"tipo":"cupula","f":3.2,"ys":13,"r":2.2,"escalaY":1.2,"color":"#f3f0e8"},
+        {"tipo":"cilindro","f":3.2,"ys":16.2,"r0":0.5,"r1":0.6,"alto":1.4,"lados":8,"color":"#f3f0e8"},
+        {"tipo":"caja","f":3.2,"ys":17.6,"ancho":0.12,"alto":1.4,"fondo":0.12,"color":"#333333","nota":"la cruz"},
+        {"tipo":"caja","f":3.2,"ys":17.9,"ancho":0.7,"alto":0.12,"fondo":0.12,"color":"#333333"},
+        {"tipo":"plano","ancho":9,"alto":3,"f":-0.1,"ys":1.5,"dibujo":{"forma":"curva","color":"#f1eee6","alto":4.2},"nota":"el frontis curvo sobre el centro"}
+      ]
+    },
+    {
+      "id":"catedral","nombre":"Catedral Metropolitana","zona":"ba","osm":{"way":265344159},"alto":20,"mira":"Pirámide de Mayo","porche":5,
+      "fuente": "fotos de la calle (v14.5); la cúpula es aproximada",
+      "fachada": {
+        "color": "#b8ab95",
+        "moldura": "#cbbfa9",
+        "piedra": {"juntas":0.55,"manchas":0.07},
+        "paso": 7,
+        "margen": 1.5,
+        "cornisas": [{"y":15.2,"alto":0.6},{"y":18.8,"alto":1.2}],
+        "aberturas": [{"y0":6,"y1":11,"ancho":1.6,"arco":true,"marco":"moldura","fondo":"#5a5048"}],
+        "frente": {"aberturas":[{"x":[-9.5,0,9.5],"y0":0.5,"y1":6.8,"ancho":3.2,"marco":"#9b8f7c","fondo":"#4a3a2c"}],"oculos":[{"x":[-14.5,-4.8,4.8,14.5],"y":7.5,"r":1.1,"marco":"#8f836f","fondo":"#6b5a3a"}]}
+      },
+      "piezas": [
+        {"tipo":"techo","ys":0,"color":"#c2b7a2"},
+        {"tipo":"columnata","n":12,"ancho":"frente","margen":1.2,"f":1.4,"y":0.6,"alto":13.8,"r0":0.78,"r1":0.85,"color":"#d2c9b6","capitel":{"ancho":1.9,"alto":0.6},"nota":"pórtico de doce columnas corintias"},
+        {"tipo":"caja","ancho":"frente","alto":2.6,"fondo":5.6,"f":2.5,"y":16.3,"color":"#c2b7a2","nota":"entablamento"},
+        {"tipo":"plano","ancho":"frente","alto":6,"f":-0.25,"y":20.6,"dibujo":{"forma":"triangulo","color":"#c9bea9","borde":"#b3a891","grosorBorde":0.4,"relieve":true},"nota":"el tímpano con el relieve (José y sus hermanos)"},
+        {"tipo":"fronton","ancho":"frente","alto":5.6,"fondo":5.6,"f":5.4,"y":17.6,"color":"#c2b7a2"},
+        {"tipo":"cilindro","f":34,"ys":3.5,"r0":7,"r1":7,"alto":7,"lados":24,"color":"#c2b7a2","nota":"la cúpula, más atrás"},
+        {"tipo":"cupula","f":34,"ys":7,"r":7.4,"escalaY":1.1,"color":"#7d8d84"},
+        {"tipo":"cilindro","f":34,"ys":16.6,"r0":1,"r1":1.4,"alto":3,"lados":10,"color":"#c2b7a2"}
+      ]
+    },
+    {
+      "id":"colon","nombre":"Teatro Colón","zona":"ba","osm":{"way":23633911},"alto":18.5,"mira":"Plaza Lavalle",
+      "fuente": "fotos de la calle (v14.5)",
+      "fachada": {
+        "color": "#ddcfb1",
+        "moldura": "#efe5d0",
+        "piedra": {"juntas":0.5,"manchas":0.06},
+        "paso": 4.4,
+        "margen": 1,
+        "cornisas": [{"y":7,"alto":0.45},{"y":12.9,"alto":0.35},{"y":16.4,"alto":1.1},{"y":17.6,"alto":0.9,"color":"#e6dcc4"}],
+        "pilastras": {"y0":7.5,"y1":16.4,"ancho":0.55},
+        "aberturas": [{"y0":0.2,"y1":6,"ancho":2,"arco":true,"marco":"#f6f2e8","fondo":"#3d4246","vidrio":"#e8e4dc"},{"y0":8.4,"y1":11.6,"ancho":1.4,"marco":"#f6f2e8","fondo":"#3d4246","vidrio":"#e8e4dc","fronton":{"color":"moldura","cada":2,"desde":1},"balcon":{"color":"#c9bc9f","cada":3,"desde":1},"antepecho":"moldura"}],
+        "oculos": [{"y":14.7,"r":0.55,"marco":"#f2ecdc","fondo":"#4a4e52"}]
+      },
+      "piezas": [
+        {"tipo":"muro","ys0":0,"ys1":4.5,"entrada":1.2,"nota":"mansarda de pizarra con lucarnas","fachada":{"color":"#55585a","paso":4.4,"margen":1,"aberturas":[{"y0":0.8,"y1":3,"ancho":1.1,"marco":"#e8dfc8","fondo":"#3a3d40","fronton":"#e8dfc8"}],"balaustrada":{"y0":3.6,"y1":4.5,"color":"#d8cbb0"}}},
+        {"tipo":"techo","ys":0.05,"color":"#55585a"},
+        {"tipo":"plano","ancho":16,"alto":4,"f":-0.2,"ys":2,"dibujo":{"forma":"triangulo","color":"#e4d8bd","borde":"#f2ead6","grosorBorde":0.3},"nota":"frontón del cuerpo central sobre Libertad"},
+        {"tipo":"boveda","f":55,"ys":4.5,"r":16,"largo":30,"escala":0.45,"color":"#55585a","nota":"la cubierta curva de la sala, más alta atrás"}
+      ]
+    },
+    {
+      "id":"congreso","nombre":"Congreso de la Nación","zona":"ba","osm":{"rel":2468981},"alto":26,"mira":"Plaza del Congreso",
+      "fuente": "fotos de la calle (v14.5); la cúpula de unos 80 m",
+      "fachada": {
+        "color": "#a9a59c",
+        "moldura": "#bebab1",
+        "piedra": {"juntas":0.7,"manchas":0.08},
+        "paso": 4.2,
+        "margen": 1,
+        "almohadillado": {"hasta":4,"paso":0.5},
+        "cornisas": [{"y":4,"alto":0.5},{"y":17.2,"alto":0.8},{"y":22.2,"alto":0.8}],
+        "columnas": {"y0":4.5,"y1":17.2,"ancho":0.9},
+        "aberturas": [{"y0":1.2,"y1":3.2,"ancho":1,"fondo":"#3a3a3c","marco":"moldura","grosorMarco":0.1},{"y0":5.4,"y1":12.6,"ancho":1.6,"arco":true,"marco":"moldura","fondo":"#3a3a3c","vidrio":"#9a968e","balcon":"#55524c"},{"y0":13.6,"y1":16.2,"ancho":1.3,"marco":"moldura","fondo":"#3a3a3c","vidrio":"#9a968e"},{"y0":18.6,"y1":21.2,"ancho":1.2,"marco":"moldura","fondo":"#3a3a3c"}],
+        "balaustrada": {"y0":23,"y1":24.6}
+      },
+      "piezas": [
+        {"tipo":"techo","ys":0,"color":"#7d7a73"},
+        {"tipo":"columnata","n":6,"ancho":26,"margen":2,"f":-5.8,"y":4,"alto":13,"r0":0.95,"r1":1.05,"color":"#c4c0b7","nota":"pórtico central de seis columnas"},
+        {"tipo":"caja","ancho":26,"alto":2.2,"fondo":8,"f":-3,"y":18.1,"color":"#aaa69d","nota":"entablamento"},
+        {"tipo":"plano","ancho":26,"alto":6,"f":-7.05,"y":22.2,"dibujo":{"forma":"triangulo","color":"#b4b0a7","borde":"#cfcbc2","grosorBorde":0.4,"alto":5.5}},
+        {"tipo":"fronton","ancho":26,"alto":5.2,"fondo":8,"f":1,"y":19.2,"color":"#aaa69d"},
+        {"tipo":"escalinata","n":8,"ancho":30,"alto":0.5,"fondo":1.2,"f":-8,"paso":0.6,"estrecha":0.5,"color":"#c4c0b7"},
+        {"tipo":"caja","ancho":28,"alto":4,"fondo":7,"f":-3.5,"y":2,"color":"#aaa69d","nota":"basamento del pórtico"},
+        {"tipo":"cilindro","f":24,"ys":9,"r0":11,"r1":11,"alto":18,"lados":32,"abierto":true,"nota":"tambor de la cúpula con columnas","fachada":{"color":"#a9a59c","piedra":{"juntas":0.7,"manchas":0.06},"paso":3.5,"margen":0,"columnas":{"y0":2,"y1":16,"ancho":0.8},"aberturas":[{"y0":5,"y1":12,"ancho":1.3,"arco":true,"fondo":"#3a3a3c","marco":"#c4c0b7"}],"cornisas":[{"y":16,"alto":2,"color":"#c4c0b7"}]}},
+        {"tipo":"cilindro","f":24,"ys":18.6,"r0":11.6,"r1":11.6,"alto":1.2,"lados":32,"color":"#c4c0b7"},
+        {"tipo":"cupula","f":24,"ys":19.2,"r":11.3,"escalaY":1.3,"color":"#4f8a74","nota":"casquete de cobre verde"},
+        {"tipo":"cilindro","f":24,"ys":36.9,"r0":2.2,"r1":2.5,"alto":6,"lados":12,"color":"#c4c0b7","nota":"linterna"},
+        {"tipo":"cupula","f":24,"ys":39.9,"r":2.4,"escalaY":1.2,"color":"#4f8a74"},
+        {"tipo":"cilindro","f":24,"ys":45.8,"r0":0.12,"r1":0.45,"alto":6,"lados":8,"color":"#7d7a73","nota":"aguja"}
+      ]
+    },
+    {
+      "id":"piramide","nombre":"Pirámide de Mayo","zona":"ba","osm":{"way":720034699},"alto":0,"mira":"Plaza de Mayo","suelo":"plaza","origen":"centro",
+      "fuente": "obelisco blanco de 18,76 m con la estatua de la Libertad; los pañuelos blancos pintados alrededor (Madres de Plaza de Mayo)",
+      "piezas": [
+        {"tipo":"caja","ancho":6,"alto":0.6,"fondo":6,"y":0.3,"fijo":true,"color":"#f3f1ea"},
+        {"tipo":"caja","ancho":5,"alto":0.6,"fondo":5,"y":0.9,"fijo":true,"color":"#f3f1ea"},
+        {"tipo":"caja","ancho":3.6,"alto":3.6,"fondo":3.6,"y":3,"fijo":true,"color":"#f3f1ea"},
+        {"tipo":"cilindro","r0":1,"r1":1.65,"alto":9.6,"lados":4,"giro":45,"fijo":true,"y":9.6,"color":"#f3f1ea","nota":"el fuste"},
+        {"tipo":"cono","r":1,"alto":1,"lados":4,"giro":45,"fijo":true,"y":14.9,"color":"#f3f1ea"},
+        {"tipo":"caja","ancho":0.7,"alto":2.2,"fondo":0.5,"y":16.5,"fijo":true,"color":"#f3f1ea","nota":"la estatua"},
+        {"tipo":"esfera","r":0.3,"y":17.9,"color":"#f3f1ea"},
+        {"tipo":"caja","ancho":0.12,"alto":1.2,"fondo":0.12,"d":0.5,"y":18.2,"fijo":true,"color":"#f3f1ea","nota":"la lanza"},
+        {"tipo":"caja","ancho":1.2,"alto":0.9,"fondo":0.3,"y":15.9,"fijo":true,"color":"#f3f1ea"},
+        {"tipo":"anillo","n":28,"r":7,"y":0.04,"ancho":1.1,"dibujo":{"forma":"panuelo","color":"#ffffff"}}
+      ]
+    },
+    {
+      "id":"ecuestre","nombre":"Monumento al General Belgrano","zona":"ba","osm":{"way":720034722},"alto":0,"mira":"Museo Casa Rosada","suelo":"plaza","origen":"centro",
+      "fuente": "pedestal de granito con escalones y el jinete de bronce con la bandera; el caballo mira a la Casa Rosada",
+      "piezas": [
+        {"tipo":"caja","ancho":9,"alto":0.5,"fondo":6,"y":0.25,"color":"#8e8a84"},
+        {"tipo":"caja","ancho":8,"alto":0.5,"fondo":5,"y":0.75,"color":"#8e8a84"},
+        {"tipo":"caja","ancho":6,"alto":3.2,"fondo":3,"y":2.6,"color":"#8e8a84"},
+        {"tipo":"caja","ancho":1,"alto":1.3,"fondo":3,"y":5.4,"color":"#4d5a4c","nota":"cuerpo del caballo"},
+        {"tipo":"caja","ancho":0.7,"alto":1,"fondo":0.8,"y":6.2,"f":-1.7,"color":"#4d5a4c","nota":"cuello"},
+        {"tipo":"caja","ancho":0.5,"alto":0.5,"fondo":1,"y":6.6,"f":-2.3,"color":"#4d5a4c","nota":"cabeza"},
+        {"tipo":"caja","ancho":0.25,"alto":1.6,"fondo":0.25,"y":4,"f":-1.1,"d":0.3,"color":"#4d5a4c"},
+        {"tipo":"caja","ancho":0.25,"alto":1.6,"fondo":0.25,"y":4,"f":-1.1,"d":-0.3,"color":"#4d5a4c"},
+        {"tipo":"caja","ancho":0.25,"alto":1.6,"fondo":0.25,"y":4,"f":1.1,"d":0.3,"color":"#4d5a4c"},
+        {"tipo":"caja","ancho":0.25,"alto":1.6,"fondo":0.25,"y":4,"f":1.1,"d":-0.3,"color":"#4d5a4c"},
+        {"tipo":"caja","ancho":0.6,"alto":1,"fondo":0.5,"y":6.6,"f":0.2,"color":"#4d5a4c","nota":"el jinete"},
+        {"tipo":"caja","ancho":0.32,"alto":0.32,"fondo":0.32,"y":7.35,"f":0.2,"color":"#4d5a4c"},
+        {"tipo":"caja","ancho":0.08,"alto":3,"fondo":0.08,"y":8,"f":-0.2,"d":0.4,"color":"#4d5a4c","nota":"el asta"},
+        {"tipo":"caja","ancho":0.05,"alto":1,"fondo":1.4,"y":8.9,"f":-0.2,"d":1.1,"color":"#8fb8d8","nota":"la bandera"}
+      ]
+    },
+    {
+      "id":"fragata","nombre":"Fragata ARA Presidente Sarmiento","zona":"ba","osm":{"way":173065810},"alto":0,"mira":"Puente de la Mujer","suelo":"agua",
+      "fuente": "buque museo (1897) amarrado en el Dique 3; la proa mira al puente. El barco se dibuja en código (js/fachadas3d.js, estilo fragata): mástiles, vergas y jarcia no entran en una ficha de fachada."
+    },
+    {
+      "id":"guemes-1","nombre":"General Martín Miguel de Güemes, casa 1","zona":"hurlingham","huella":{"en":[-34.5910625,-58.6284941]},"alto":3.6,"mira":{"en":[-34.5908821,-58.6282886]},"revisar":true,
+      "fuente": {"foto":"tools/osm/fotos/guemes-1.jpg","panoid":"-EMf-r0GpFijGFEn8nTE2w","camara":[-34.590876877873946,-58.62827424169336],"silueta":"Google Open Buildings","modelo":"qwen2.5vl:7b","fecha":"2026-10-02","descripcion":"La casa en el centro de la foto es de color negro con letras blancas que forman la palabra 'adidas'. No se puede ver el número de pisos, el techo, si tiene portón de garaje o cuántas ventanas tiene la planta baja del frente. No hay reja o cerco visible sobre la vereda. Los árboles tapan la vista de la casa y no se pueden ver los autos en la foto.","tapado":true,"vio":{"descripcion":"La casa en el centro de la foto es de color negro con letras blancas que forman la palabra 'adidas'. No se puede ver el número de pisos, el techo, si tiene portón de garaje o cuántas ventanas tiene la planta baja del frente. No hay reja o cerco visible sobre la vereda. Los árboles tapan la vista de la casa y no se pueden ver los autos en la foto.","tapado":true,"colorMuro":"#000000","colorMarcos":"#FFFFFF","material":"ladrillo","pisos":0,"techo":"cuatroAguas","colorTecho":"#000000","garaje":"ninguno","colorPorton":"#000000","ventanasFrente":0,"rejaFrente":false,"colorReja":"#000000"}},
+      "fachada": {
+        "color": "#000000",
+        "moldura": "#ffffff",
+        "piedra": {"juntas":0.25,"manchas":0.1},
+        "paso": 4,
+        "margen": 1,
+        "aberturas": [{"y0":0.9,"y1":2.2,"ancho":1.2,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1}],
+        "frente": {"aberturas":[{"x":0,"y0":0,"y1":2.1,"ancho":0.95,"fondo":"#ffffff","marco":"moldura","grosorMarco":0.08}]}
+      },
+      "piezas": [
+        {"tipo":"techo","ys":0.05,"color":"#000000"},
+        {"tipo":"mansarda","alto":2,"entrada":3,"color":"#000000"}
+      ]
+    },
+    {
+      "id":"guemes-2","nombre":"General Martín Miguel de Güemes, casa 2","zona":"hurlingham","huella":{"en":[-34.5908895,-58.6288557]},"alto":3.6,"mira":{"en":[-34.5906377,-58.6286035]},"revisar":true,
+      "fuente": {"foto":"tools/osm/fotos/guemes-2.jpg","panoid":"K02Gv4re1B4x-Bz2vHEmRA","camara":[-34.5906329678817,-58.628616307157756],"silueta":"Google Open Buildings","modelo":"qwen2.5vl:7b","fecha":"2026-10-02","descripcion":"La casa está ubicada en una calle de Hurlingham, Buenos Aires. La casa es de un solo piso y tiene un techo de tejas marrones. No se puede ver un portón de garaje. La planta baja del frente tiene tres ventanas. No hay reja o cerco visible sobre la vereda. Los árboles y la vegetación tapan la vista de la casa y la vereda.","tapado":true,"vio":{"descripcion":"La casa está ubicada en una calle de Hurlingham, Buenos Aires. La casa es de un solo piso y tiene un techo de tejas marrones. No se puede ver un portón de garaje. La planta baja del frente tiene tres ventanas. No hay reja o cerco visible sobre la vereda. Los árboles y la vegetación tapan la vista de la casa y la vereda.","tapado":true,"colorMuro":"#87CEEB","colorMarcos":"#008000","material":"madera","pisos":1,"techo":"cuatroAguas","colorTecho":"#8B4513","garaje":"ninguno","colorPorton":"#0000FF","ventanasFrente":3,"rejaFrente":false,"colorReja":"#000000"}},
+      "fachada": {
+        "color": "#87ceeb",
+        "moldura": "#008000",
+        "piedra": {"juntas":0,"manchas":0.04},
+        "paso": 4,
+        "margen": 1,
+        "aberturas": [{"y0":0.9,"y1":2.2,"ancho":1.2,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1}],
+        "frente": {"aberturas":[{"x":-4.8,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"},{"x":-1.6,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"},{"x":1.6,"y0":0,"y1":2.1,"ancho":0.95,"fondo":"#008000","marco":"moldura","grosorMarco":0.08},{"x":4.8,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"}]}
+      },
+      "piezas": [
+        {"tipo":"techo","ys":0.05,"color":"#8b4513"},
+        {"tipo":"mansarda","alto":2,"entrada":3,"color":"#8b4513"}
+      ]
+    },
+    {
+      "id":"guemes-3","nombre":"General Martín Miguel de Güemes, casa 3","zona":"hurlingham","huella":{"en":[-34.5906907,-58.6289203]},"alto":6.6,"mira":{"en":[-34.590517,-58.6287591]},"revisar":true,
+      "fuente": {"foto":"tools/osm/fotos/guemes-3.jpg","panoid":"NXoALyPXfYuGLqxKFCSxPw","camara":[-34.5905517981225,-58.62873748284644],"silueta":"Microsoft ML Buildings","modelo":"qwen2.5vl:7b","fecha":"2026-10-02","descripcion":"La casa en el centro de la foto es de dos pisos. Tiene un techo de tejas rojas. No se observa un portón de garaje. No hay reja o cerco sobre la vereda. Las ventanas de la planta baja del frente son dos. Los árboles tapan parcialmente la vista de la casa.","tapado":true,"vio":{"descripcion":"La casa en el centro de la foto es de dos pisos. Tiene un techo de tejas rojas. No se observa un portón de garaje. No hay reja o cerco sobre la vereda. Las ventanas de la planta baja del frente son dos. Los árboles tapan parcialmente la vista de la casa.","tapado":true,"colorMuro":"#8B0000","colorMarcos":"#FFFFFF","material":"ladrillo","pisos":2,"techo":"cuatroAguas","colorTecho":"#8B0000","garaje":"ninguno","colorPorton":"#FFFFFF","ventanasFrente":2,"rejaFrente":false,"colorReja":"#FFFFFF"}},
+      "fachada": {
+        "color": "#8b0000",
+        "moldura": "#ffffff",
+        "piedra": {"juntas":0.25,"manchas":0.1},
+        "paso": 4,
+        "margen": 1,
+        "aberturas": [{"y0":0.9,"y1":2.2,"ancho":1.2,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1}],
+        "frente": {"aberturas":[{"x":-2.8,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"},{"x":0,"y0":0,"y1":2.1,"ancho":0.95,"fondo":"#ffffff","marco":"moldura","grosorMarco":0.08},{"x":2.8,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"},{"x":[-2.8,0,2.8],"y0":3.9,"y1":5.2,"ancho":1.2,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1}]}
+      },
+      "piezas": [
+        {"tipo":"techo","ys":0.05,"color":"#8b0000"},
+        {"tipo":"mansarda","alto":2,"entrada":3,"color":"#8b0000"}
+      ]
+    },
+    {
+      "id":"guemes-4","nombre":"General Martín Miguel de Güemes, casa 4","zona":"hurlingham","huella":{"en":[-34.5905451,-58.6289969]},"alto":6.6,"mira":{"en":[-34.5904318,-58.6288689]},"revisar":true,
+      "fuente": {"foto":"tools/osm/fotos/guemes-4.jpg","panoid":"3ScBZlciUD5S9zHqoeYPLA","camara":[-34.5904324034773,-58.62887340216352],"silueta":"Google Open Buildings","modelo":"qwen2.5vl:7b","fecha":"2026-10-02","descripcion":"La casa es de color amarillo claro con código hexadecimal #F5E6AA. Tiene dos pisos y un techo de tejas marrones. La fachada frontal tiene dos ventanas con persianas marrones. No hay portón de garaje visible. La vereda está tapada por árboles y no hay reja o cerco visible en la vereda.","tapado":true,"vio":{"descripcion":"La casa es de color amarillo claro con código hexadecimal #F5E6AA. Tiene dos pisos y un techo de tejas marrones. La fachada frontal tiene dos ventanas con persianas marrones. No hay portón de garaje visible. La vereda está tapada por árboles y no hay reja o cerco visible en la vereda.","tapado":true,"colorMuro":"#F5E6AA","colorMarcos":"#8B4513","material":"madera","pisos":2,"techo":"cuatroAguas","colorTecho":"#8B4513","garaje":"ninguno","colorPorton":"#8B4513","ventanasFrente":2,"rejaFrente":false,"colorReja":"#8B4513"}},
+      "fachada": {
+        "color": "#f5e6aa",
+        "moldura": "#8b4513",
+        "piedra": {"juntas":0,"manchas":0.04},
+        "paso": 4,
+        "margen": 1,
+        "aberturas": [{"y0":0.9,"y1":2.2,"ancho":1.2,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1}],
+        "frente": {"aberturas":[{"x":-4.1,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"},{"x":0,"y0":0,"y1":2.1,"ancho":0.95,"fondo":"#8b4513","marco":"moldura","grosorMarco":0.08},{"x":4.1,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"},{"x":[-4.1,0,4.1],"y0":3.9,"y1":5.2,"ancho":1.2,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1}]}
+      },
+      "piezas": [
+        {"tipo":"techo","ys":0.05,"color":"#8b4513"},
+        {"tipo":"mansarda","alto":2,"entrada":3,"color":"#8b4513"}
+      ]
+    },
+    {
+      "id":"guemes-5","nombre":"General Martín Miguel de Güemes, casa 5","zona":"hurlingham","huella":{"en":[-34.5903283,-58.6292689]},"alto":6.6,"mira":{"en":[-34.5902108,-58.6291537]},"revisar":true,
+      "fuente": {"foto":"tools/osm/fotos/guemes-5.jpg","panoid":"HqheRSlvWmKF71gOMlSxIw","camara":[-34.59021162017439,-58.629160857211055],"silueta":"Microsoft ML Buildings","modelo":"qwen2.5vl:7b","fecha":"2026-10-02","descripcion":"La casa en el centro de la foto es de dos pisos. El techo es plano y está cubierto de tejas. No hay un portón de garaje visible. La fachada es de color verde claro con un marco de ladrillo rojo en la base. Hay dos ventanas en la planta baja del frente. No hay reja o cerco sobre la vereda. Los árboles y el cielo tapan parcialmente la vista de la calle y la parte superior de la casa.","tapado":true,"vio":{"descripcion":"La casa en el centro de la foto es de dos pisos. El techo es plano y está cubierto de tejas. No hay un portón de garaje visible. La fachada es de color verde claro con un marco de ladrillo rojo en la base. Hay dos ventanas en la planta baja del frente. No hay reja o cerco sobre la vereda. Los árboles y el cielo tapan parcialmente la vista de la calle y la parte superior de la casa.","tapado":true,"colorMuro":"#8dd8b1","colorMarcos":"#8dd8b1","material":"ladrillo","pisos":2,"techo":"plano","colorTecho":"#8dd8b1","garaje":"ninguno","colorPorton":"ninguno","ventanasFrente":2,"rejaFrente":false,"colorReja":"ninguno"}},
+      "fachada": {
+        "color": "#8dd8b1",
+        "moldura": "#8dd8b1",
+        "piedra": {"juntas":0.25,"manchas":0.1},
+        "paso": 4,
+        "margen": 1,
+        "aberturas": [{"y0":0.9,"y1":2.2,"ancho":1.2,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1}],
+        "frente": {"aberturas":[{"x":-2.7,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"},{"x":0,"y0":0,"y1":2.1,"ancho":0.95,"fondo":"#8dd8b1","marco":"moldura","grosorMarco":0.08},{"x":2.7,"y0":0.9,"y1":2.2,"ancho":1.3,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1,"antepecho":"moldura"},{"x":[-2.7,0,2.7],"y0":3.9,"y1":5.2,"ancho":1.2,"fondo":"#3d3a3c","vidrio":"#8f9aa0","marco":"moldura","grosorMarco":0.1}]}
+      },
+      "piezas": [
+        {"tipo":"techo","ys":0.05,"color":"#8a8580"}
+      ]
+    }
+  ]
+}

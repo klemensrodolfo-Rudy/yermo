@@ -11,3 +11,9 @@ tools/osm/api/
 tools/osm/*.json
 tools/osm/*.tmp*
 tools/osm/*/
+# las fichas de fachadas y la hoja de revisión sí van al repo
+!tools/osm/fachadas.json
+!tools/osm/fachadas_ia.json
+!tools/osm/fotos/
+# las fotos de Street View no se publican (condiciones de Google): quedan sólo en la máquina
+tools/osm/fotos/*.jpg

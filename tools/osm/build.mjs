@@ -365,13 +365,26 @@ const joinRing = (parts) => {
 };
 const inPoly = (pts, x, z) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 const segDist = (px, pz, [x1, z1], [x2, z2]) => { const dx = x2 - x1, dz = z2 - z1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - x1 - t * dx, pz - z1 - t * dz); };
-for (const F of R.facades || []) {
-  const e = all.find((o) => (F.way && o.type === 'way' && o.id === F.way) || (F.rel && o.type === 'relation' && o.id === F.rel));
-  if (!e) { console.log('fachada sin silueta', F.style); continue; }
-  let pts = e.type === 'way' ? e.geometry.map((g) => proj(g.lat, g.lon)) : joinRing((e.members || []).filter((m) => m.role === 'outer' && m.geometry).map((m) => m.geometry.map((g) => proj(g.lat, g.lon))));
+// las fichas de los edificios con fachada dibujada a mano (ver tools/osm/fachadas.json y js/fachadas3d.js)
+let OVB = null; // siluetas de Overture (sólo si alguna ficha las pide)
+const FICHAS = JSON.parse(readFileSync(join(HERE, 'fachadas.json'), 'utf8')).fichas.filter((f) => f.zona === REGION);
+for (const ficha of FICHAS) {
+  const F = { style: ficha.id, h: ficha.alto || 0, porch: ficha.porche || 0, target: ficha.mira, way: ficha.osm?.way, rel: ficha.osm?.rel, suelo: ficha.suelo || 'edificio' };
+  let pts;
+  if (ficha.huella?.en) { // sin id de OSM: la silueta (OSM u Overture) que contiene ese punto
+    const [hx, hz] = proj(...ficha.huella.en);
+    const osmB = all.find((o) => o.type === 'way' && o.tags?.building && o.geometry && inPoly(o.geometry.map((g) => proj(g.lat, g.lon)), hx, hz));
+    if (osmB) pts = osmB.geometry.map((g) => proj(g.lat, g.lon));
+    else { OVB ??= existsSync(join(DIR, 'overture.json')) ? JSON.parse(readFileSync(join(DIR, 'overture.json'), 'utf8')).map((b) => b.r.map(([lon, lat]) => proj(lat, lon))) : []; pts = OVB.find((r) => inPoly(r, hx, hz)); }
+    if (!pts) { console.log('fachada sin silueta', F.style); continue; }
+  } else {
+    const e = all.find((o) => (F.way && o.type === 'way' && o.id === F.way) || (F.rel && o.type === 'relation' && o.id === F.rel));
+    if (!e) { console.log('fachada sin silueta', F.style); continue; }
+    pts = e.type === 'way' ? e.geometry.map((g) => proj(g.lat, g.lon)) : joinRing((e.members || []).filter((m) => m.role === 'outer' && m.geometry).map((m) => m.geometry.map((g) => proj(g.lat, g.lon))));
+  }
   if (Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 0.5) pts = pts.slice(0, -1);
   pts = pts.map(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]);
-  const tg = uniq.get(F.target);
+  const tg = F.target?.en ? proj(...F.target.en) : uniq.get(F.target); // mira: un lugar del mapa o {en: [lat, lon]}
   // el lado principal: el más largo de los que miran al destino
   let A = 0; for (let i = 0; i < pts.length; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length]; A += x1 * z2 - x2 * z1; }
   let main = -1, best = 0;
@@ -387,10 +400,11 @@ for (const F of R.facades || []) {
     const i = at(x, z); if (i < 0 || !inPoly(pts, x + 0.5, z + 0.5)) continue;
     let d = Infinity; for (let k = 0; k < pts.length; k++) d = Math.min(d, segDist(x + 0.5, z + 0.5, pts[k], pts[(k + 1) % pts.length]));
     const dm = main >= 0 ? segDist(x + 0.5, z + 0.5, pts[main], pts[(main + 1) % pts.length]) : Infinity;
-    if (F.style === 'fragata') { cls[i] = d < 1.2 ? AGUA : BARCO; hgt[i] = 0; continue; } // un barco amarrado: agua alrededor y la cubierta adentro
-    if (F.style === 'piramide' || F.style === 'ecuestre' || d < 1.3 || (F.porch && dm < F.porch + 1.3)) { cls[i] = PLAZA; hgt[i] = 0; } else { cls[i] = EDIF; hgt[i] = Math.max(3, Math.floor(F.h) - 1); }
+    if (F.suelo === 'agua') { cls[i] = d < 1.2 ? AGUA : BARCO; hgt[i] = 0; continue; } // un barco amarrado: agua alrededor y la cubierta adentro
+    if (F.suelo === 'plaza' || d < 1.3 || (F.porch && dm < F.porch + 1.3)) { cls[i] = PLAZA; hgt[i] = 0; } else { cls[i] = EDIF; hgt[i] = Math.max(3, Math.floor(F.h) - 1); }
   }
-  facades.push({ style: F.style, h: F.h, pts, main, ccw: A > 0, porch: F.porch || 0 });
+  const { zona, osm, fuente, revisar, ...resto } = ficha; // la ficha va al mundo tal cual (sin los datos de origen)
+  facades.push({ style: F.style, h: F.h, pts, main, ccw: A > 0, porch: F.porch || 0, ficha: resto });
 }
 console.log('fachadas', facades.map((f) => f.style + ':' + f.pts.length + (f.main < 0 ? '(sin frente)' : '')).join(' '));
 

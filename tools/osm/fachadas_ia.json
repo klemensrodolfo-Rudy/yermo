@@ -1,0 +1,110 @@
+{
+  "fichas": [
+    {
+      "id": "cabildo",
+      "nombre": "Cabildo",
+      "zona": "ba",
+      "osm": {
+        "way": 293947112
+      },
+      "alto": 10.2,
+      "mira": "Pirámide de Mayo",
+      "fuente": {
+        "foto": "tools/osm/fotos/cabildo.jpg",
+        "panoid": "7AZ3Zk80YXCyoKuDcL6q1A",
+        "yaw": 187,
+        "pitch": -10,
+        "modelo": "qwen2.5vl:7b",
+        "fecha": "2026-10-02",
+        "descripcion": "La foto muestra la fachada del Cabildo en Buenos Aires. El muro es blanco (#FFFFFF), las molduras son blancas (#FFFFFF), el techo es blanco (#FFFFFF). El edificio tiene dos pisos. La planta baja mide aproximadamente 5 metros de altura y el piso alto mide aproximadamente 4 metros de altura. Las ventanas están a una altura de 4 metros. Las aberturas son arcos de medio punto. No hay pilastras ni columnas visibles. No hay cornisas. No hay balaustrada arriba. El techo es plano. No hay cúpulas visibles. No hay pórtico con columnas. No hay torre. No hay bandera visible.",
+        "vio": {
+          "descripcion": "La foto muestra la fachada del Cabildo en Buenos Aires. El muro es blanco (#FFFFFF), las molduras son blancas (#FFFFFF), el techo es blanco (#FFFFFF). El edificio tiene dos pisos. La planta baja mide aproximadamente 5 metros de altura y el piso alto mide aproximadamente 4 metros de altura. Las ventanas están a una altura de 4 metros. Las aberturas son arcos de medio punto. No hay pilastras ni columnas visibles. No hay cornisas. No hay balaustrada arriba. El techo es plano. No hay cúpulas visibles. No hay pórtico con columnas. No hay torre. No hay bandera visible.",
+          "colorMuro": "#FFFFFF",
+          "colorMolduras": "#FFFFFF",
+          "material": "piedra",
+          "pisos": 2,
+          "altoPlantaBaja": 5,
+          "altoPiso": 4,
+          "separacionVentanas": 4,
+          "plantaBaja": {
+            "tipo": "arcos",
+            "alto": 4,
+            "ancho": 3
+          },
+          "ventanas": {
+            "forma": "arco",
+            "ancho": 3,
+            "balcones": false,
+            "frontones": false,
+            "antepechos": false
+          },
+          "pilastras": false,
+          "columnasAdosadas": false,
+          "basamentoAlmohadillado": false,
+          "cornisas": [],
+          "balaustradaArriba": false,
+          "techo": "plano",
+          "colorTecho": "#FFFFFF",
+          "cupulas": [],
+          "portico": {
+            "hay": false,
+            "columnas": 0,
+            "alto": 0,
+            "ancho": 0,
+            "fronton": false
+          },
+          "torre": {
+            "hay": false,
+            "alto": 0,
+            "ancho": 0,
+            "posicion": "centro"
+          },
+          "bandera": false
+        }
+      },
+      "revisar": true,
+      "fachada": {
+        "color": "#ffffff",
+        "moldura": "#ffffff",
+        "piedra": {
+          "juntas": 0.6,
+          "manchas": 0.07
+        },
+        "paso": 4,
+        "margen": 1.5,
+        "cornisas": [
+          {
+            "y": 5,
+            "alto": 0.4
+          }
+        ],
+        "aberturas": [
+          {
+            "y0": 0.3,
+            "y1": 4,
+            "ancho": 3,
+            "arco": true,
+            "marco": "moldura",
+            "fondo": "#4a3c3a"
+          },
+          {
+            "y0": 6,
+            "y1": 8.2,
+            "ancho": 3,
+            "arco": true,
+            "marco": "moldura",
+            "fondo": "#3d3a3c",
+            "vidrio": "#8f8a86"
+          }
+        ]
+      },
+      "piezas": [
+        {
+          "tipo": "techo",
+          "ys": 0.05,
+          "color": "#7d7a73"
+        }
+      ]
+    }
+  ]
+}
