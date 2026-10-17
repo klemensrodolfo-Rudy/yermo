@@ -93,7 +93,7 @@ const uniforms = {
   daylight: { value: 1 },
   skyTint: { value: new THREE.Color(1, 0.95, 0.88) },
   fogColor: { value: new THREE.Color() },
-  fogNear: { value: 40 }, fogFar: { value: 90 },
+  fogNear: { value: 40 }, fogFar: { value: 90 }, uStyle: { value: (() => { try { return localStorage.getItem('yermo-estilo') === 'wow' ? 1 : 0; } catch { return 0; } })() },
   time: { value: 0 },
   underwater: { value: 0 }, uwCol: { value: new THREE.Color(0.18, 0.26, 0.06) }, uwFar: { value: 14 },
   sunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -159,7 +159,7 @@ const vert = /* glsl */`
 const frag = (water) => /* glsl */`
   uniform sampler2D map; uniform sampler2D matMap; uniform float texFx;
   uniform float daylight; uniform vec3 skyTint; uniform vec3 fogColor;
-  uniform float fogNear; uniform float fogFar; uniform float time; uniform float underwater; uniform vec3 uwCol; uniform float uwFar;
+  uniform float uStyle; uniform float fogNear; uniform float fogFar; uniform float time; uniform float underwater; uniform vec3 uwCol; uniform float uwFar;
   uniform vec3 sunDir; uniform float waterFx;
   uniform sampler2D shadowMap; uniform mat4 shadowMatrix; uniform float shadowOn;
   uniform float fogHeight; uniform float moonLight;
@@ -365,6 +365,11 @@ const frag = (water) => /* glsl */`
       float v = sin(q.x + time * 1.1 + sin(q.y * 1.3 + time)) * sin(q.y * 1.1 - time * 0.9 + sin(q.x * 1.7 + time * 0.5));
       col += vec3(0.55, 0.75, 0.8) * pow(abs(v), 3.0) * 0.35 * daylight * vLit.x;
     }`}
+    if (uStyle > 0.5) { // estilo pintado (prueba): más color, sombras lilas y luces cálidas
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = max(mix(vec3(lum), col, 1.35), 0.0);
+      col *= mix(vec3(0.8, 0.78, 1.0), vec3(1.1, 1.0, 0.84), smoothstep(0.08, 0.65, lum));
+    }
     float fog = smoothstep(fogNear, fogFar, vDepth);
     // niebla baja: se junta en valles y zonas bajas
     fog = max(fog, fogHeight * 0.35 * exp(-max(vWorld.y - 40.0, 0.0) / 10.0) * smoothstep(8.0, 60.0, vDepth));
@@ -372,6 +377,7 @@ const frag = (water) => /* glsl */`
     vec3 Vf = normalize(vWorld - cameraPosition);
     vec3 fc = fogColor + vec3(1.0, 0.75, 0.45) * pow(max(dot(Vf, sunDir), 0.0), 8.0) * 0.35 * daylight;
     fc = mix(fc, uwCol * (0.35 + daylight * 0.65), underwater);
+    if (uStyle > 0.5) fc *= vec3(1.06, 0.96, 0.9);
     gl_FragColor = vec4(mix(mix(col, fc, fog), glint * 1.15, clamp(glintA * (1.0 - underwater), 0.0, 0.9)), ${water ? 'min(0.92, tex.a + 0.08)' : '1.0'});
     #include <colorspace_fragment>
   }`;
@@ -1784,7 +1790,7 @@ addEventListener('touchopts', () => input.applyTouchOpts(settings));
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 0, hudAcc = 0;
 const gen = { g: null, seed: null };
 // versión visible (cambiarla en cada actualización publicada)
-const VERSION = '14.7 · 2026-10-02';
+const VERSION = '14.8 · 2026-10-17';
 document.querySelectorAll('.ver').forEach((e) => (e.textContent = 'YERMO v' + VERSION));
 let wasPlaying = null;
 document.body.classList.add('ctl'); // esta versión controla cuándo se ven los controles táctiles

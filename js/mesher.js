@@ -26,6 +26,16 @@ const FACES = [
 ];
 const FACE_UV = [[0, 1], [1, 1], [1, 0], [0, 0]];
 
+// ---------- estilo pintado (prueba): terreno natural suavizado ----------
+// La grilla de bloques no cambia; sólo se mueven los vértices al dibujar: las esquinas salientes se meten
+// y las entrantes se rellenan, así los escalones de tierra, pasto, piedra y arena se ven como lomas.
+// Un vértice que toca un bloque construido no se mueve (no quedan grietas contra casas, calles o troncos).
+let SMOOTH = false;
+export const setSmooth = (on) => { SMOOTH = !!on; };
+const NAT = new Uint8Array(4096);
+for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 18, 19, 20, 21, 22, 84, 147, 229, 235, 1104, 1105]) NAT[id] = 1;
+const STRENGTH = 1.25;
+
 function computeLight(vol, sky, blk, lc) {
   const N = WW * HEIGHT;
   const q = new Int32Array(N > 600000 ? N : 600000);
@@ -115,6 +125,23 @@ export function buildMesh(vol, tintAt, shapes) {
 
   const get = (x, y, z) => (y < 0 ? 1 : y >= HEIGHT ? 0 : vol[x + z * W + y * WW]);
   const li = (x, y, z) => x + z * W + y * WW;
+  // desplazamiento de la esquina (X, Y, Z) de la grilla: hacia el lado lleno en las salientes, hacia el vacío en las entrantes
+  const DISP = new Map(), D0 = [0, 0, 0];
+  const disp = (X, Y, Z) => {
+    const key = X + Z * (W + 1) + Y * (W + 1) * (W + 1);
+    let d = DISP.get(key); if (d) return d;
+    let s = 0, gx = 0, gy = 0, gz = 0;
+    for (let dy = 0; dy < 2; dy++) for (let dz = 0; dz < 2; dz++) for (let dx = 0; dx < 2; dx++) {
+      const b = get(X - 1 + dx, Y - 1 + dy, Z - 1 + dz);
+      if (!OPAQUE[b]) continue;
+      if (!NAT[b]) { DISP.set(key, D0); return D0; }
+      s++; gx += dx - 0.5; gy += dy - 0.5; gz += dz - 0.5;
+    }
+    const gl = Math.hypot(gx, gy, gz);
+    if (s === 0 || s === 8 || !gl) d = D0;
+    else { const k = ((0.5 - s / 8) * STRENGTH) / gl; d = [gx * k, gy * k, gz * k]; }
+    DISP.set(key, d); return d;
+  };
 
   for (let y = 0; y < HEIGHT; y++) for (let z = PAD; z < PAD + CHUNK; z++) for (let x = PAD; x < PAD + CHUNK; x++) {
     const i = x + z * W + y * WW;
@@ -235,7 +262,27 @@ export function buildMesh(vol, tintAt, shapes) {
         aoSum[k] = ao + (ss + sb) / cnt * 0.01;
       }
       const flip = aoSum[0] + aoSum[2] < aoSum[1] + aoSum[3];
-      (r === 3 && liq !== 3 ? water : solid).quad(P, UV, LIT, flip, tile, f, TINT, false, LC);
+      let face = f;
+      if (SMOOTH && r === 1 && NAT[b]) {
+        let moved = false;
+        for (let k = 0; k < 4; k++) {
+          const v = F.v[k], d = disp(x + v[0], y + v[1], z + v[2]);
+          if (d !== D0) { P[k * 3] += d[0]; P[k * 3 + 1] += d[1]; P[k * 3 + 2] += d[2]; moved = true; }
+        }
+        if (moved) {
+          // la luz según la inclinación real de la cara
+          const ax = P[6] - P[0], ay = P[7] - P[1], az = P[8] - P[2], bx = P[9] - P[3], by = P[10] - P[4], bz = P[11] - P[5];
+          let nx2 = ay * bz - az * by, ny2 = az * bx - ax * bz, nz2 = ax * by - ay * bx; const nl = Math.hypot(nx2, ny2, nz2) || 1; nx2 /= nl; ny2 /= nl; nz2 /= nl;
+          const sh = Math.round(Math.max(0.5, Math.min(1, 0.78 + 0.22 * ny2 + 0.06 * nx2 + 0.06 * nz2)) * 255);
+          for (let k = 0; k < 4; k++) LIT[k * 4 + 3] = sh;
+          // un costado que quedó como ladera lleva la textura de arriba (pasto en vez de tierra)
+          if (f !== 2 && ny2 > 0.5 && TEX_TOP[b] !== tile) {
+            tile = TEX_TOP[b]; face = 2; const tu2 = tileU(tile), tv2 = tileV(tile);
+            for (let k = 0; k < 4; k++) { UV[k * 2] = tu2 + (FACE_UV[k][0] ? TS - e : e); UV[k * 2 + 1] = 1 - (tv2 + (FACE_UV[k][1] ? TS - e : e)); }
+          }
+        }
+      }
+      (r === 3 && liq !== 3 ? water : solid).quad(P, UV, LIT, flip, tile, face, TINT, false, LC);
     }
   }
   return { solid: solid.out(), water: water.out() };

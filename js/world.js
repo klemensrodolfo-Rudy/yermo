@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { CHUNK, HEIGHT, SOLID, LIQ } from './blocks.js';
 import { PAD, W } from './mesher.js';
 import { Storage } from './storage.js';
+// estilo pintado (prueba): localStorage 'yermo-estilo' = 'wow'
+// también se prende con ?estilo=wow en la dirección (y se apaga con ?estilo=normal); queda guardado en ese navegador
+export const ESTILO = (() => { try { const q = new URLSearchParams(location.search).get('estilo'); if (q != null) localStorage.setItem('yermo-estilo', q === 'wow' ? 'wow' : ''); return localStorage.getItem('yermo-estilo') || ''; } catch { return ''; } })();
 
 const key = (cx, cz) => cx + ',' + cz;
 
@@ -36,7 +39,7 @@ export class World {
     this.workers = [];
     for (let i = 0; i < n; i++) {
       const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-      w.postMessage({ type: 'init', seed: meta.seed, worldType: meta.worldType || 'normal' });
+      w.postMessage({ type: 'init', seed: meta.seed, worldType: meta.worldType || 'normal', estilo: ESTILO });
       w.busy = 0;
       w.onmessage = (e) => this.onWorker(w, e.data);
       w.onerror = (e) => console.error('worker error', e);
