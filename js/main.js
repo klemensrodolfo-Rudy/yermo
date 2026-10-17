@@ -77,7 +77,8 @@ const atlasCanvas = buildAtlas();
 // color y material como texturas de datos (sin premultiplicar), con mipmaps y filtrado anisotrópico
 const mkTex = (data, srgb) => {
   const t = new THREE.DataTexture(data, ATLAS.size, ATLAS.size, THREE.RGBAFormat);
-  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  // estilo pintado (prueba): de cerca la textura se suaviza en vez de verse en píxeles
+  t.magFilter = (() => { try { return localStorage.getItem('yermo-estilo') === 'wow'; } catch { return false; } })() ? THREE.LinearFilter : THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true;
@@ -1790,7 +1791,7 @@ addEventListener('touchopts', () => input.applyTouchOpts(settings));
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 0, hudAcc = 0;
 const gen = { g: null, seed: null };
 // versión visible (cambiarla en cada actualización publicada)
-const VERSION = '14.8 · 2026-10-17';
+const VERSION = '14.9 · 2026-10-17';
 document.querySelectorAll('.ver').forEach((e) => (e.textContent = 'YERMO v' + VERSION));
 let wasPlaying = null;
 document.body.classList.add('ctl'); // esta versión controla cuándo se ven los controles táctiles

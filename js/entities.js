@@ -53,7 +53,7 @@ export const MOB_TYPES = {
   flamingo: { name: 'Flamenco', hp: 8, hw: 0.3, h: 1.8, speed: 2, flee: 4.5, hostile: false, drops: [[314, 1, 3, 1]] },
   penguin: { name: 'Pingüino', hp: 8, hw: 0.3, h: 1.1, speed: 1.6, flee: 2.5, hostile: false, drops: [[271, 1, 1, 0.6], [314, 1, 2, 0.8]] },
   hippo: { name: 'Hipopótamo', animal: true, hp: 70, hw: 0.8, h: 1.6, speed: 3, hostile: true, neutral: true, range: 12, dmg: 7, rad: 0, knock: 2.4, drops: [[271, 3, 5, 1], [336, 1, 2, 1]] },
-  pigeon: { name: 'Paloma', hp: 2, hw: 0.2, h: 0.35, speed: 1.6, flee: 3, hostile: false, drops: [[314, 1, 1, 0.5]] },
+  pigeon: { name: 'Paloma', hp: 2, hw: 0.2, h: 0.35, speed: 1.6, flee: 3, spook: 4.5, hostile: false, drops: [[314, 1, 1, 0.5]] },
   lizard: { name: 'Lagartija', hp: 4, hw: 0.2, h: 0.2, speed: 4.6, flee: 6, hostile: false, drops: [[271, 1, 1, 0.3]] },
   goat: { name: 'Cabra montés', hp: 12, hw: 0.35, h: 1.15, speed: 2.6, flee: 5, hostile: false, drops: [[271, 1, 2, 1], [336, 1, 1, 0.5]] },
   bat: { name: 'Murciélago', hp: 3, hw: 0.2, h: 0.3, speed: 5, flee: 6, hostile: false, fly: true, caveFly: true, drops: [] },
@@ -788,6 +788,12 @@ export class Mobs {
   }
 
   think(m, dt, players, daylight) {
+    // pájaros de piso (palomas): si alguien se les acerca, levantan vuelo en vez de escapar caminando
+    if (m.def.spook && !(m.flyT > 0) && !m.owner && !m.tamed) for (const pl of players) {
+      if (pl.dead) continue;
+      const dx = m.pos.x - pl.pos.x, dz = m.pos.z - pl.pos.z;
+      if (dx * dx + dz * dz < m.def.spook * m.def.spook && Math.abs(m.pos.y - pl.pos.y) < 3) { m.flyT = 2.5 + Math.random() * 2; m.flyFrom = pl.pos.clone(); m.flyUp = m.pos.y + 4 + Math.random() * 4; m.landing = false; break; }
+    }
     const d = m.def, w = this.world;
     if (w.getBlock(Math.floor(m.pos.x), 1, Math.floor(m.pos.z)) === -1) return; // chunk no cargado
     m.hurt = Math.max(0, m.hurt - dt); m.attackCd -= dt;
@@ -879,6 +885,9 @@ export class Mobs {
       }
     } else if (m.owner || d.npc) {
       // ya decidieron su movimiento arriba
+    } else if (m.flyT > 0 && m.flyFrom) {
+      m.flyT -= dt; mx = m.pos.x - m.flyFrom.x; mz = m.pos.z - m.flyFrom.z; speed = 6;
+      if (m.flyT <= 0) m.landing = true; // después baja planeando
     } else if (m.fleeT > 0 && m.fleeFrom) {
       m.fleeT -= dt;
       mx = m.pos.x - m.fleeFrom.x; mz = m.pos.z - m.fleeFrom.z; speed = d.flee;
@@ -964,7 +973,10 @@ export class Mobs {
       m.vel.y += ((ty - m.pos.y) * 2 - m.vel.y) * Math.min(1, dt * 3);
       m.groundAcc = (m.groundAcc || 0) - dt;
       if (m.groundAcc <= 0 && !d.caveFly) { m.groundAcc = 1; const gy = this.surfaceY(Math.floor(m.pos.x), Math.floor(m.pos.z)); if (gy != null) m.groundY = gy; }
-    } else if (inWater) { m.vel.y = Math.min(m.vel.y + 20 * dt, 2.5); } else m.vel.y -= 28 * dt;
+    } else if (m.flyT > 0) { m.vel.y += (((m.flyUp ?? m.pos.y) - m.pos.y) * 2 - m.vel.y) * Math.min(1, dt * 3); }
+    else if (m.landing && !m.onGround && !inWater) m.vel.y = Math.max(m.vel.y - 6 * dt, -2.2);
+    else if (inWater) { m.vel.y = Math.min(m.vel.y + 20 * dt, 2.5); } else m.vel.y -= 28 * dt;
+    if (m.landing && m.onGround) m.landing = false;
     const hx = this.move(m, 'x', m.vel.x * dt), hz = this.move(m, 'z', m.vel.z * dt);
     if ((hx || hz) && m.onGround && speed > 0 && !d.fly) m.vel.y = d.boss ? 9 : 7.8;
     if ((hx || hz) && d.fly) m.vel.y = 4;
@@ -1002,7 +1014,11 @@ export class Mobs {
     if (P.tail) P.tail.rotation.x = -0.2 + Math.sin(performance.now() / 300) * 0.1 - (m.attackAnim ? 0.8 : 0);
     if (P.claws) P.claws.forEach((c, i) => (c.rotation.y = Math.sin(performance.now() / 200 + i) * 0.2));
     if (P.head && m.type === 'boar') P.head.rotation.x = Math.sin(performance.now() / 500) * 0.1;
-    if (P.wings) { const f = Math.sin(performance.now() / 70) * 0.7; P.wings[0].rotation.z = f; P.wings[1].rotation.z = -f; }
+    if (P.wings) {
+      // las palomas aletean sólo en el aire; en el piso llevan las alas plegadas
+      const air = !m.def.spook || m.flyT > 0 || m.landing || !m.onGround, f = Math.sin(performance.now() / 70) * 0.7;
+      P.wings[0].rotation.z = air ? f : -1.35; P.wings[1].rotation.z = air ? -f : 1.35;
+    }
     if (P.segs) P.segs.forEach((sg, i) => { sg.position.x = Math.sin(performance.now() / 400 + i * 0.8) * 0.3 * (i + 1) / 3; });
     if (P.armsRelaxed && P.arms) P.arms.forEach((a, i) => (a.rotation.x = (i ? s : -s) * 0.6));
     if (P.collar) P.collar.visible = !!m.owner;

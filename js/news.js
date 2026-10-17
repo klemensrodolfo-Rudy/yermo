@@ -2,6 +2,7 @@
 import { itemName } from './blocks.js';
 
 export const NEWS = [
+  ['14.9', 'Palomas que vuelan', [[314, 'Si caminás o corrés hacia las palomas de las plazas, levantan vuelo y bajan planeando más lejos.']]],
   ['14.7', 'Fichas de fachadas', [[1116, 'Las fachadas de los edificios porteños ahora salen de fichas (tools/osm/fachadas.json) que dibuja un mismo dibujante: se pueden corregir sin tocar código.'], [247, 'Un script baja la foto de Street View de un edificio y le pide a una IA local (Ollama) que complete la ficha, para revisarla a mano.']]],
   ['14.6', 'Carruaje y fragata', [[445, 'El taxi ahora es un carruaje tirado por un caballo: vas en el pescante al lado del cochero.'], [445, 'Indicaciones del viaje: por qué calle vas, dónde doblás y a cuántos metros.'], [1058, 'La Fragata Sarmiento en Puerto Madero ya no es un edificio: es el barco, con sus mástiles y su cubierta.']]],
   ['14.5', 'Fachadas porteñas', [[1116, 'La Casa Rosada, el Cabildo, la Catedral, el Teatro Colón y el Congreso con sus fachadas dibujadas a partir de fotos de la calle.'], [1035, 'La Pirámide de Mayo con los pañuelos y el monumento a Belgrano.'], [1150, 'Los monumentos del mapa ya no aparecen como edificios.']]],

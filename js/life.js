@@ -143,11 +143,34 @@ export function createLife(ctx) {
   const birdMat = new THREE.MeshBasicMaterial({ color: 0x2a2622, side: THREE.DoubleSide });
   const wing = (s) => { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, s * 0.5, 0, 0.18, 0, 0, 0.32]), 3)); return g2; };
   const wingR = wing(1), wingL = wing(-1);
+  // estilo pintado (prueba): pájaros con cuerpo, cabeza, pico, cola y alas que se doblan al aletear
+  const ESTILO_WOW = (() => { try { return localStorage.getItem('yermo-estilo') === 'wow'; } catch { return false; } })();
+  let birdKit = null;
+  const paintedBird = () => {
+    if (!birdKit) {
+      const lam = (c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
+      // ala: lámina curva en dos tramos (el de afuera se dobla aparte)
+      const wingPart = (w, d0, d1, s) => { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, -d0 / 2, s * w, 0, -d1 / 2, s * w, 0, d1 / 2, 0, 0, d0 / 2]), 3)); g2.setIndex([0, 1, 2, 0, 2, 3]); g2.computeVertexNormals(); return g2; };
+      birdKit = { body: new THREE.SphereGeometry(0.22, 10, 8), head: new THREE.SphereGeometry(0.13, 8, 6), beak: new THREE.ConeGeometry(0.045, 0.16, 6), tail: new THREE.ConeGeometry(0.12, 0.34, 4),
+        inR: wingPart(0.42, 0.34, 0.28, 1), inL: wingPart(0.42, 0.34, 0.28, -1), outR: wingPart(0.38, 0.28, 0.1, 1), outL: wingPart(0.38, 0.28, 0.1, -1),
+        mats: [[0xf2efe8, 0x6f7a86], [0x8a6a4c, 0x4a3a2c], [0x3c4a5c, 0x1f2a36], [0xd9d0c0, 0x9a8a70]].map(([a2, b2]) => [lam(a2), lam(b2)]), beakMat: lam(0xe0a030) };
+    }
+    const K = birdKit, [m1, m2] = K.mats[Math.floor(Math.random() * K.mats.length)], b = new THREE.Group();
+    const body = new THREE.Mesh(K.body, m1); body.scale.set(0.8, 0.7, 1.5); b.add(body);
+    const head = new THREE.Mesh(K.head, m1); head.position.set(0, 0.08, -0.34); b.add(head);
+    const beak = new THREE.Mesh(K.beak, K.beakMat); beak.rotation.x = -Math.PI / 2; beak.position.set(0, 0.06, -0.5); b.add(beak);
+    const tail = new THREE.Mesh(K.tail, m2); tail.rotation.x = Math.PI / 2; tail.scale.set(1.3, 1, 0.3); tail.position.set(0, 0.02, 0.38); b.add(tail);
+    const mk = (inner, outer) => { const w = new THREE.Group(), i = new THREE.Mesh(inner, m2), o = new THREE.Group(), om = new THREE.Mesh(outer, m2); w.add(i); o.position.x = inner === K.inR ? 0.42 : -0.42; o.add(om); w.add(o); w.userData.o = o; return w; };
+    const r = mk(K.inR, K.outR), l = mk(K.inL, K.outL); r.position.set(0.08, 0.05, 0); l.position.set(-0.08, 0.05, 0); b.add(r, l);
+    b.userData.l = l; b.userData.r = r; b.userData.wow = true; b.scale.setScalar(1.6);
+    return b;
+  };
   function makeFlock() {
     const grp = new THREE.Group(), n = 5 + Math.floor(Math.random() * 6), birds = [];
     for (let i = 0; i < n; i++) {
-      const b = new THREE.Group(); const l = new THREE.Mesh(wingL, birdMat), r = new THREE.Mesh(wingR, birdMat);
-      b.add(l, r); b.userData.l = l; b.userData.r = r; b.scale.setScalar(1.3);
+      let b, l, r;
+      if (ESTILO_WOW) { b = paintedBird(); l = b.userData.l; r = b.userData.r; }
+      else { b = new THREE.Group(); l = new THREE.Mesh(wingL, birdMat); r = new THREE.Mesh(wingR, birdMat); b.add(l, r); b.userData.l = l; b.userData.r = r; b.scale.setScalar(1.3); }
       const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
       b.position.set(side * row * 1.4, Math.random() * 0.4, row * 1.6); b.userData.ph = Math.random() * 6;
       grp.add(b); birds.push(b);
@@ -166,7 +189,14 @@ export function createLife(ctx) {
     const t = performance.now() / 1000;
     for (const f of [...flocks]) {
       f.grp.position.addScaledVector(f.dir, f.speed * dt);
-      for (const bd of f.birds) { const s = Math.sin(t * 9 + bd.userData.ph); bd.userData.l.rotation.z = -s * 0.6; bd.userData.r.rotation.z = s * 0.6; }
+      for (const bd of f.birds) {
+        const u = bd.userData;
+        if (u.wow) { // aleteo con planeo: a ratos bate las alas y a ratos planea, con la punta doblada y un leve sube y baja
+          const glide = Math.sin(t * 0.7 + u.ph) > 0.35, s = glide ? 0.12 + Math.sin(t * 2 + u.ph) * 0.05 : Math.sin(t * 8 + u.ph);
+          u.l.rotation.z = -s * 0.55; u.r.rotation.z = s * 0.55; u.l.userData.o.rotation.z = -s * 0.45; u.r.userData.o.rotation.z = s * 0.45;
+          bd.position.y = (u.y0 ??= bd.position.y) + Math.sin(t * 1.3 + u.ph) * 0.35 - (glide ? 0 : s * 0.06); bd.rotation.z = Math.sin(t * 0.9 + u.ph) * 0.12;
+        } else { const s = Math.sin(t * 9 + u.ph); u.l.rotation.z = -s * 0.6; u.r.rotation.z = s * 0.6; }
+      }
       if (f.grp.position.distanceTo(p.pos) > 160) { scene.remove(f.grp); flocks.splice(flocks.indexOf(f), 1); }
     }
   }

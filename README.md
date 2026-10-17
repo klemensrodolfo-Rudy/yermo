@@ -178,6 +178,8 @@ Preparación (una sola vez, en el proyecto de Supabase): correr [`supabase/schem
 
 **v14.8 — Estilo pintado (prueba, apagado)**: con `?estilo=wow` en la dirección (o `localStorage.setItem('yermo-estilo', 'wow')`) el terreno natural se dibuja suavizado, como lomas y rocas redondeadas, sin cambiar la grilla de bloques (se sigue cavando y construyendo), con colores más cálidos y sombras lilas. `?estilo=normal` lo apaga. Lo construido sigue en bloques.
 
+**v14.9 — Palomas y árboles pintados**: las palomas levantan vuelo cuando alguien se les acerca (a menos de 4,5 m), se alejan volando y bajan planeando; en el piso pliegan las alas. Con el estilo pintado prendido, los troncos son cilindros de ocho caras (más anchos en la base, acostados si son ramas), las copas se redondean y los pájaros del cielo tienen cuerpo, cabeza, pico, cola y alas que se doblan, con ratos de planeo.
+
 **Base equipada** — Tipo de mundo con todo listo desde el inicio: hangar con autos y motos, helicóptero, bote, tren y vagoneta sobre vías, monturas, taller con todas las estaciones y cofres llenos, todos los planos aprendidos.
 
 **Reglas del mundo** — Al crear el mundo (y después desde la pausa): radiación sí/no, animales mutantes que atacan de día sí/no y humanos armados (bandidos, piratas y soldados) sí/no, apagado por defecto. En línea las decide el anfitrión. El nombre también se cambia desde la pausa.

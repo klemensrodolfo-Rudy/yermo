@@ -34,7 +34,12 @@ let SMOOTH = false;
 export const setSmooth = (on) => { SMOOTH = !!on; };
 const NAT = new Uint8Array(4096);
 for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 18, 19, 20, 21, 22, 84, 147, 229, 235, 1104, 1105]) NAT[id] = 1;
-const STRENGTH = 1.25;
+const STRENGTH = 1.6;
+// árboles: troncos como cilindros de ocho caras y copas redondeadas
+const TRUNK = new Uint8Array(4096), LEAF = new Uint8Array(4096);
+for (const id of [15, 207, 222, 232]) TRUNK[id] = 1;
+for (const id of [202, 206, 208, 233, 1148, 1149]) LEAF[id] = 1;
+const shadeOf = (nx, ny, nz) => Math.round(Math.max(0.5, Math.min(1, 0.78 + 0.22 * ny + 0.06 * nx + 0.06 * nz)) * 255);
 
 function computeLight(vol, sky, blk, lc) {
   const N = WW * HEIGHT;
@@ -126,21 +131,92 @@ export function buildMesh(vol, tintAt, shapes) {
   const get = (x, y, z) => (y < 0 ? 1 : y >= HEIGHT ? 0 : vol[x + z * W + y * WW]);
   const li = (x, y, z) => x + z * W + y * WW;
   // desplazamiento de la esquina (X, Y, Z) de la grilla: hacia el lado lleno en las salientes, hacia el vacío en las entrantes
-  const DISP = new Map(), D0 = [0, 0, 0];
+  // Se mira un cubo de 4×4×4 celdas alrededor de la esquina (las 8 del medio pesan más): así las lomas se curvan
+  // a lo largo de varios bloques en vez de quedar biseladas, y la normal sale del mismo cálculo (luz por vértice).
+  const DISP = new Map(), D0 = { d: null, n: null };
   const disp = (X, Y, Z) => {
     const key = X + Z * (W + 1) + Y * (W + 1) * (W + 1);
-    let d = DISP.get(key); if (d) return d;
-    let s = 0, gx = 0, gy = 0, gz = 0;
-    for (let dy = 0; dy < 2; dy++) for (let dz = 0; dz < 2; dz++) for (let dx = 0; dx < 2; dx++) {
-      const b = get(X - 1 + dx, Y - 1 + dy, Z - 1 + dz);
-      if (!OPAQUE[b]) continue;
-      if (!NAT[b]) { DISP.set(key, D0); return D0; }
-      s++; gx += dx - 0.5; gy += dy - 0.5; gz += dz - 0.5;
+    let r = DISP.get(key); if (r) return r;
+    let sw = 0, tw = 0, gx = 0, gy = 0, gz = 0, inner = 0;
+    for (let dy = -1; dy < 3; dy++) for (let dz = -1; dz < 3; dz++) for (let dx = -1; dx < 3; dx++) {
+      const yy = Y - 1 + dy; if (yy >= HEIGHT) { tw += 0.35; continue; }
+      const core = dx >= 0 && dx < 2 && dy >= 0 && dy < 2 && dz >= 0 && dz < 2, w = core ? 1 : 0.35;
+      const b = get(X - 1 + dx, yy, Z - 1 + dz), op = OPAQUE[b];
+      if (core && op && !NAT[b] && yy >= 0) { DISP.set(key, D0); return D0; } // toca algo construido: no se mueve
+      tw += w;
+      if (!op) continue;
+      if (core) inner++;
+      sw += w; gx += w * (dx - 0.5); gy += w * (dy - 0.5); gz += w * (dz - 0.5);
     }
     const gl = Math.hypot(gx, gy, gz);
-    if (s === 0 || s === 8 || !gl) d = D0;
-    else { const k = ((0.5 - s / 8) * STRENGTH) / gl; d = [gx * k, gy * k, gz * k]; }
-    DISP.set(key, d); return d;
+    if (inner === 0 || inner === 8 || !gl) { DISP.set(key, D0); return D0; }
+    const n = [-gx / gl, -gy / gl, -gz / gl]; // la normal apunta al lado vacío
+    const k = Math.max(-0.85, Math.min(0.85, (0.5 - sw / tw) * STRENGTH));
+    r = { d: [-n[0] * k, -n[1] * k, -n[2] * k], n };
+    DISP.set(key, r); return r;
+  };
+  const LDISP = new Map();
+  const dispLeaf = (X, Y, Z) => {
+    const key = X + Z * (W + 1) + Y * (W + 1) * (W + 1);
+    let r = LDISP.get(key); if (r) return r;
+    let sw = 0, tw = 0, gx = 0, gy = 0, gz = 0, inner = 0;
+    for (let dy = -1; dy < 3; dy++) for (let dz = -1; dz < 3; dz++) for (let dx = -1; dx < 3; dx++) {
+      const core = dx >= 0 && dx < 2 && dy >= 0 && dy < 2 && dz >= 0 && dz < 2, w = core ? 1 : 0.35;
+      const b = get(X - 1 + dx, Y - 1 + dy, Z - 1 + dz); tw += w;
+      if (!LEAF[b] && !TRUNK[b]) continue;
+      if (core) inner++;
+      sw += w; gx += w * (dx - 0.5); gy += w * (dy - 0.5); gz += w * (dz - 0.5);
+    }
+    const gl = Math.hypot(gx, gy, gz);
+    if (inner === 0 || inner === 8 || !gl) { LDISP.set(key, D0); return D0; }
+    const n = [-gx / gl, -gy / gl, -gz / gl], k = Math.max(-1, Math.min(1, (0.5 - sw / tw) * 2.2));
+    r = { d: [-n[0] * k, -n[1] * k, -n[2] * k], n };
+    LDISP.set(key, r); return r;
+  };
+  // luz de un bloque macizo: la de sus vecinos libres
+  const lightAround = (x, y, z) => {
+    let s2 = 0, b2 = 0;
+    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) { const yy = y + dy; if (yy < 0 || yy >= HEIGHT) { if (yy >= HEIGHT) s2 = 15; continue; } const j = li(x + dx, yy, z + dz); if (OPAQUE[vol[j]]) continue; s2 = Math.max(s2, sky[j]); b2 = Math.max(b2, blk[j]); }
+    return [s2, b2];
+  };
+  // tronco: prisma de ocho caras a lo largo de su eje (vertical, o acostado si es una rama), más ancho en la base
+  const TL = new Uint8Array(16), TP = new Float32Array(12), TU = new Float32Array(8), WT = new Uint8Array(16).fill(128);
+  const trunk = (x, y, z, b) => {
+    const isT = (dx, dy, dz) => TRUNK[get(x + dx, y + dy, z + dz)];
+    let A, U, V; // base con U × V = -A (mismo sentido que las caras del cubo)
+    if (isT(0, 1, 0) || isT(0, -1, 0) || OPAQUE[get(x, y - 1, z)]) { A = [0, 1, 0]; U = [1, 0, 0]; V = [0, 0, 1]; }
+    else if (isT(1, 0, 0) || isT(-1, 0, 0)) { A = [1, 0, 0]; U = [0, 0, 1]; V = [0, 1, 0]; }
+    else { A = [0, 0, 1]; U = [0, 1, 0]; V = [1, 0, 0]; }
+    const lx = x - PAD + 0.5, ly = y + 0.5, lz = z - PAD + 0.5;
+    const vertical = A[1] === 1, grounded = vertical && !isT(0, -1, 0) && NAT[get(x, y - 1, z)];
+    const r0 = grounded ? 0.62 : 0.4, r1 = vertical && !isT(0, 1, 0) ? 0.34 : 0.4;
+    const [sl, bl] = lightAround(x, y, z);
+    const pt = (ang, t, r, o) => { const c = Math.cos(ang) * r, sn = Math.sin(ang) * r; TP[o] = lx + U[0] * c + V[0] * sn + A[0] * t; TP[o + 1] = ly + U[1] * c + V[1] * sn + A[1] * t; TP[o + 2] = lz + U[2] * c + V[2] * sn + A[2] * t; };
+    const side = TEX_SIDE[b], tu = tileU(side), tv = tileV(side);
+    for (let i = 0; i < 8; i++) {
+      const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2;
+      pt(a1, -0.5, r0, 0); pt(a0, -0.5, r0, 3); pt(a0, 0.5, r1, 6); pt(a1, 0.5, r1, 9);
+      const am = (a0 + a1) / 2, nx = U[0] * Math.cos(am) + V[0] * Math.sin(am), ny = U[1] * Math.cos(am) + V[1] * Math.sin(am), nz = U[2] * Math.cos(am) + V[2] * Math.sin(am), sh = shadeOf(nx, ny, nz);
+      const u0 = ((i % 4) / 4) * TS, u1 = (((i % 4) + 1) / 4) * TS;
+      TU[0] = tu + u1; TU[1] = 1 - (tv + TS); TU[2] = tu + u0; TU[3] = 1 - (tv + TS); TU[4] = tu + u0; TU[5] = 1 - tv; TU[6] = tu + u1; TU[7] = 1 - tv;
+      for (let k = 0; k < 4; k++) { TL[k * 4] = sl * 17; TL[k * 4 + 1] = bl * 17; TL[k * 4 + 2] = 230; TL[k * 4 + 3] = sh; }
+      solid.quad(TP, TU, TL, false, side, 0, WT, false, WARM);
+    }
+    // tapas en las puntas que quedan al aire (las dos caras, para no depender del sentido)
+    const top = TEX_TOP[b], ttu = tileU(top), ttv = tileV(top);
+    for (const end of [-0.5, 0.5]) {
+      if (TRUNK[get(x + A[0] * Math.sign(end), y + A[1] * Math.sign(end), z + A[2] * Math.sign(end))] || OPAQUE[get(x + A[0] * Math.sign(end), y + A[1] * Math.sign(end), z + A[2] * Math.sign(end))]) continue;
+      const r = end < 0 ? r0 : r1;
+      for (let i = 0; i < 8; i += 2) {
+        const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2, a2 = ((i + 2) / 8) * Math.PI * 2;
+        TP[0] = lx + A[0] * end; TP[1] = ly + A[1] * end; TP[2] = lz + A[2] * end; pt(a0, end, r, 3); pt(a1, end, r, 6); pt(a2, end, r, 9);
+        for (let k = 0; k < 4; k++) { const px = k ? Math.cos([0, a0, a1, a2][k]) * 0.5 : 0, py = k ? Math.sin([0, a0, a1, a2][k]) * 0.5 : 0; TU[k * 2] = ttu + (0.5 + px) * TS; TU[k * 2 + 1] = 1 - (ttv + (0.5 + py) * TS); TL[k * 4] = sl * 17; TL[k * 4 + 1] = bl * 17; TL[k * 4 + 2] = 230; TL[k * 4 + 3] = shadeOf(A[0] * Math.sign(end), A[1] * Math.sign(end), A[2] * Math.sign(end)); }
+        solid.quad(TP, TU, TL, false, top, 2, WT, false, WARM);
+        // segunda pasada con el orden inverso de los vértices (la cara de atrás)
+        const t1 = [TP[3], TP[4], TP[5]], t3 = [TP[9], TP[10], TP[11]]; TP.set(t3, 3); TP.set(t1, 9); const u1 = [TU[2], TU[3]], u3 = [TU[6], TU[7]]; TU.set(u3, 2); TU.set(u1, 6);
+        solid.quad(TP, TU, TL, false, top, 2, WT, false, WARM);
+      }
+    }
   };
 
   for (let y = 0; y < HEIGHT; y++) for (let z = PAD; z < PAD + CHUNK; z++) for (let x = PAD; x < PAD + CHUNK; x++) {
@@ -151,6 +227,7 @@ export function buildMesh(vol, tintAt, shapes) {
     const lx = x - PAD, lz = z - PAD;
 
     if (r === 2) { torch(solid, lx, y, lz, sky[i], blk[i], b); continue; }
+    if (SMOOTH && TRUNK[b]) { trunk(x, y, z, b); continue; }
     if (r === 4 && BK[b]?.shaped) {
       // formas con material propio y decoración: las cajas salen de su información guardada
       const info = SH.get(i), op = (dx, dy, dz) => OPAQUE[get(x + dx, y + dy, z + dz)];
@@ -263,23 +340,20 @@ export function buildMesh(vol, tintAt, shapes) {
       }
       const flip = aoSum[0] + aoSum[2] < aoSum[1] + aoSum[3];
       let face = f;
-      if (SMOOTH && r === 1 && NAT[b]) {
-        let moved = false;
+      if (SMOOTH && r === 1 && (NAT[b] || LEAF[b])) {
+        let moved = false, nyAvg = 0;
         for (let k = 0; k < 4; k++) {
-          const v = F.v[k], d = disp(x + v[0], y + v[1], z + v[2]);
-          if (d !== D0) { P[k * 3] += d[0]; P[k * 3 + 1] += d[1]; P[k * 3 + 2] += d[2]; moved = true; }
+          const v = F.v[k], q = (LEAF[b] ? dispLeaf : disp)(x + v[0], y + v[1], z + v[2]);
+          if (q === D0) { nyAvg += F.n[1]; continue; }
+          P[k * 3] += q.d[0]; P[k * 3 + 1] += q.d[1]; P[k * 3 + 2] += q.d[2]; moved = true; nyAvg += q.n[1];
+          // luz por vértice según la curva del terreno, y la sombra de las esquinas más suave (sin marcar cada bloque)
+          LIT[k * 4 + 3] = Math.round(Math.max(0.5, Math.min(1, 0.78 + 0.22 * q.n[1] + 0.06 * q.n[0] + 0.06 * q.n[2])) * 255);
+          LIT[k * 4 + 2] = Math.round(255 - (255 - LIT[k * 4 + 2]) * 0.4);
         }
-        if (moved) {
-          // la luz según la inclinación real de la cara
-          const ax = P[6] - P[0], ay = P[7] - P[1], az = P[8] - P[2], bx = P[9] - P[3], by = P[10] - P[4], bz = P[11] - P[5];
-          let nx2 = ay * bz - az * by, ny2 = az * bx - ax * bz, nz2 = ax * by - ay * bx; const nl = Math.hypot(nx2, ny2, nz2) || 1; nx2 /= nl; ny2 /= nl; nz2 /= nl;
-          const sh = Math.round(Math.max(0.5, Math.min(1, 0.78 + 0.22 * ny2 + 0.06 * nx2 + 0.06 * nz2)) * 255);
-          for (let k = 0; k < 4; k++) LIT[k * 4 + 3] = sh;
-          // un costado que quedó como ladera lleva la textura de arriba (pasto en vez de tierra)
-          if (f !== 2 && ny2 > 0.5 && TEX_TOP[b] !== tile) {
-            tile = TEX_TOP[b]; face = 2; const tu2 = tileU(tile), tv2 = tileV(tile);
-            for (let k = 0; k < 4; k++) { UV[k * 2] = tu2 + (FACE_UV[k][0] ? TS - e : e); UV[k * 2 + 1] = 1 - (tv2 + (FACE_UV[k][1] ? TS - e : e)); }
-          }
+        // un costado que quedó como ladera lleva la textura de arriba (pasto en vez de tierra)
+        if (moved && f !== 2 && nyAvg / 4 > 0.45 && TEX_TOP[b] !== tile) {
+          tile = TEX_TOP[b]; face = 2; const tu2 = tileU(tile), tv2 = tileV(tile);
+          for (let k = 0; k < 4; k++) { UV[k * 2] = tu2 + (FACE_UV[k][0] ? TS - e : e); UV[k * 2 + 1] = 1 - (tv2 + (FACE_UV[k][1] ? TS - e : e)); }
         }
       }
       (r === 3 && liq !== 3 ? water : solid).quad(P, UV, LIT, flip, tile, face, TINT, false, LC);
