@@ -40,6 +40,25 @@ export const EMOTES = {
   laugh: { icon: '😂', name: 'Reír', txt: 'se ríe' }, cheers: { icon: '🍺', name: 'Brindar', txt: 'levanta la cerveza: ¡salud!' }, dance: { icon: '💃', name: 'Bailar', txt: 'baila' },
   angry: { icon: '😡', name: 'Enojarse', txt: 'está furioso' }, sit: { icon: '🪑', name: 'Sentarse', txt: 'se sienta a descansar' }, help: { icon: '🆘', name: 'Pedir ayuda', txt: 'pide ayuda' },
 };
+// ---------- estilo pintado (prueba): el personaje como dibujado a mano ----------
+// Piezas con bordes redondeados, sombreado en tres tonos planos y un contorno de tinta alrededor de la silueta.
+const ESTILO_WOW = (() => { try { return localStorage.getItem('yermo-estilo') === 'wow'; } catch { return false; } })();
+let TOON_RAMP = null, INK = null;
+const toonRamp = () => { if (!TOON_RAMP) { TOON_RAMP = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat); TOON_RAMP.minFilter = TOON_RAMP.magFilter = THREE.NearestFilter; TOON_RAMP.needsUpdate = true; } return TOON_RAMP; };
+// caja con las aristas redondeadas y normales suaves (radio según la pieza)
+function roundedBox(w, h, d) {
+  const r = Math.min(w, h, d) * 0.32, g = new THREE.BoxGeometry(w, h, d, 4, 4, 4), p = g.attributes.position, nrm = g.attributes.normal;
+  const ix = w / 2 - r, iy = h / 2 - r, iz = d / 2 - r, v = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); c.set(Math.max(-ix, Math.min(ix, v.x)), Math.max(-iy, Math.min(iy, v.y)), Math.max(-iz, Math.min(iz, v.z)));
+    n.subVectors(v, c); if (n.lengthSq() < 1e-9) n.fromBufferAttribute(nrm, i); n.normalize();
+    p.setXYZ(i, c.x + n.x * r, c.y + n.y * r, c.z + n.z * r); nrm.setXYZ(i, n.x, n.y, n.z);
+  }
+  return g;
+}
+// contorno de tinta: la misma pieza un poco más grande, de color oscuro y vista sólo por dentro
+const inkOf = (geo, w, h, d) => { INK ??= new THREE.MeshBasicMaterial({ color: 0x1c1410, side: THREE.BackSide }); const t = 0.028, o = new THREE.Mesh(geo, INK); o.scale.set((w + t * 2) / w, (h + t * 2) / h, (d + t * 2) / d); o.raycast = () => {}; return o; };
+
 export class Avatar {
   constructor(scene, id, name, idx) {
     this.id = id; this.name = name; this.scene = scene; this.team = 'none';
@@ -48,8 +67,11 @@ export class Avatar {
     const g = new THREE.Group();
     const col = COLORS[idx % COLORS.length];
     // materiales con textura (tela, jean, piel, cuero) que se repite según el tamaño de cada pieza
-    const M = (c, pat) => new THREE.MeshLambertMaterial({ color: c, map: pat ? patternTex(pat) : null });
-    const B = (w, h, d, m, x, y, z) => { const geo = new THREE.BoxGeometry(w, h, d); if (m.map) scaleBoxUV(geo, w, h, d, 3); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); return o; };
+    const M = (c, pat) => (ESTILO_WOW ? new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp() }) : new THREE.MeshLambertMaterial({ color: c, map: pat ? patternTex(pat) : null }));
+    const B = (w, h, d, m, x, y, z) => {
+      if (ESTILO_WOW && !m.isMeshBasicMaterial) { const geo = roundedBox(w, h, d), o = new THREE.Mesh(geo, m); o.add(inkOf(geo, w, h, d)); o.position.set(x, y, z); return o; }
+      const geo = new THREE.BoxGeometry(w, h, d); if (m.map) scaleBoxUV(geo, w, h, d, 3); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); return o;
+    };
     const jacket = M(col, 'cloth'), pants = M(0x3a3530, 'denim'), skin = M(0xb08a6a, 'skin'), mask = M(0x2a2a2a, 'skin'), lens = new THREE.MeshBasicMaterial({ color: 0x9cff3a });
     const boot = M(0x2a2018, 'skin'), leather = M(0x5a3e26, 'skin'), dark = M(0x1e1a16), white = M(0xe8e4dc), hairM = M(0x3a2a1a, 'fur'), lip = M(0x7a4038);
     const trim = M(0x2a2622, 'cloth');

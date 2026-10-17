@@ -180,6 +180,8 @@ Preparación (una sola vez, en el proyecto de Supabase): correr [`supabase/schem
 
 **v14.9 — Palomas y árboles pintados**: las palomas levantan vuelo cuando alguien se les acerca (a menos de 4,5 m), se alejan volando y bajan planeando; en el piso pliegan las alas. Con el estilo pintado prendido, los troncos son cilindros de ocho caras (más anchos en la base, acostados si son ramas), las copas se redondean y los pájaros del cielo tienen cuerpo, cabeza, pico, cola y alas que se doblan, con ratos de planeo.
 
+**v14.10 — Personaje dibujado (con el estilo pintado)**: el protagonista y los demás jugadores con piezas de bordes redondeados, sombreado en tres tonos planos y contorno de tinta, en colores lisos. Apagado por defecto, como el resto del estilo.
+
 **Base equipada** — Tipo de mundo con todo listo desde el inicio: hangar con autos y motos, helicóptero, bote, tren y vagoneta sobre vías, monturas, taller con todas las estaciones y cofres llenos, todos los planos aprendidos.
 
 **Reglas del mundo** — Al crear el mundo (y después desde la pausa): radiación sí/no, animales mutantes que atacan de día sí/no y humanos armados (bandidos, piratas y soldados) sí/no, apagado por defecto. En línea las decide el anfitrión. El nombre también se cambia desde la pausa.
