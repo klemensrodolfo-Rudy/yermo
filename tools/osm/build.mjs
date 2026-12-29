@@ -3,6 +3,7 @@
 // Uso: node tools/osm/build.mjs [ba|hurlingham]
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { REGIONS } from './regions.mjs';
+import { buildDetail } from './detalle.mjs';
 import { deflateRawSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -280,6 +281,8 @@ for (const e of all) if (e.type === 'node' && e.tags?.natural === 'tree') { cons
     const tx = x + Math.floor(hsh(x, z) * 5) - 2, tz = z + Math.floor(hsh(z, x) * 5) - 2;
     let ok = true;
     for (let dz = -2; dz <= 2 && ok; dz++) for (let dx = -2; dx <= 2 && ok; dx++) { const i = at(tx + dx, tz + dz); if (i < 0 || cls[i] !== PASTO || (R.suburb && !park[i])) ok = false; }
+    // al pie de los lugares con detalle fino, sólo los árboles que están en el mapa
+    if ((R.detail || []).some((q) => Math.hypot(tx - q.x, tz - q.z) < (q.limpio || 0))) continue;
     if (!ok || near.has(Math.floor(tx / 5) + ',' + Math.floor(tz / 5))) continue;
     const r = hsh(tx * 3, tz * 7);
     trees.push([tx, tz, r < 0.3 ? 0 : r < 0.6 ? 1 : r < 0.9 ? 2 : 3, 0]); added++;
@@ -408,6 +411,10 @@ for (const ficha of FICHAS) {
 }
 console.log('fachadas', facades.map((f) => f.style + ':' + f.pts.length + (f.main < 0 ? '(sin frente)' : '')).join(' '));
 
+// ---------- zonas con detalle fino (ver detalle.mjs) ----------
+const skipD = new Set(FICHAS.flatMap((f) => [f.osm?.way, f.osm?.rel]).filter(Boolean));
+for (const Z of R.detail || []) buildDetail(Z, { all, proj, at, cls, hgt, mat, rings, fill, inPoly, segDist, joinRing, roads, roadsByNode, dirAt, skip: skipD, HERE, OUT });
+
 // ---------- nombres de las calles en una grilla de 4 m (para las indicaciones del viaje) ----------
 const NS = 4, NW = Math.ceil(W / NS), NH = Math.ceil(H / NS), nameGrid = new Uint16Array(NW * NH), streetNames = [''];
 {
@@ -428,8 +435,8 @@ const raw = new Uint8Array(N * L5); raw.set(cls, 0); raw.set(hgt, N); raw.set(ma
 const comp = deflateRawSync(raw, { level: 9 });
 writeFileSync(join(OUT, R.out + '.bin'), comp);
 const source = 'OpenStreetMap (ODbL) · © colaboradores de OpenStreetMap' + (nOv ? ' · siluetas de edificios: Overture Maps (Google Open Buildings, Microsoft)' : '');
-const meta = { version: 1, region: REGION, layers: L5, source, lat0: LAT0, lon0: LON0, rot: TH, x0: X0, z0: Z0, w: W, h: H, trees, lamps, signs2: signs, pois: [...uniq.values()], landmarks, facades, streets: streetNames, ns: NS };
+const meta = { version: 1, region: REGION, layers: L5, source, lat0: LAT0, lon0: LON0, rot: TH, x0: X0, z0: Z0, w: W, h: H, trees, lamps, signs2: signs, pois: [...uniq.values()], landmarks, facades, streets: streetNames, ns: NS, detail: (R.detail || []).map(({ id, x, z, r, out }) => ({ id, x, z, r, file: out })) };
 writeFileSync(join(OUT, R.out + '.json'), JSON.stringify(meta));
-const cnt = new Array(13).fill(0); for (const c of cls) cnt[c]++;
+const cnt = new Array(14).fill(0); for (const c of cls) cnt[c]++;
 console.log('clases', cnt.join(' '), '· edificios', blds.length, '· árboles', trees.length, '· faroles', lamps.length, '· esquinas', signs.length, '· lugares', uniq.size);
 console.log('comprimido', (comp.length / 1e6).toFixed(2), 'MB');

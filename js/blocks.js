@@ -482,6 +482,7 @@ def(1149, { name: 'Hojas de palo borracho', tex: tx(T.palo_leaves), opaque: fals
 def(1150, { name: 'Vereda porteña', tex: tx(T.vereda), hardness: 1.5, tool: 'pick' });
 def(1151, { name: 'Tejas', tex: tx(T.tejas), hardness: 1.2, tool: 'pick' });
 def(1152, { name: 'Reja negra', tex: tx(T.reja), opaque: false, alpha: true, hardness: 2, tool: 'pick' });
+def(1153, { name: 'Pared de fachada', tex: tx(T.vereda), opaque: false, render: 'none', hardness: -1, drop: 0, hidden: true }); // no se ve: choque delante de las fachadas dibujadas
 def(1147, { name: 'Portón automático', tex: { top: T.metal_plate, side: T.garage_door, bottom: T.metal_plate }, hardness: 2.5, tool: 'pick' });
 def(1146, { name: 'Lámpara del faro', tex: tx(T.quartz_lamp), hardness: 1, tool: 'pick', light: 15 });
 def(1143, { name: 'Marca del tesoro', tex: { top: T.x_mark, side: T.sand, bottom: T.sand }, hardness: 0.5, tool: 'shovel', drop: 229 });

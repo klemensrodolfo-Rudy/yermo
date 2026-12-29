@@ -5,6 +5,7 @@ import { GROUND } from './porteno.js';
 import { getBA, isReal } from './badata.js';
 import { buildHitos } from './hitos3d.js';
 import { buildFacades } from './fachadas3d.js';
+import { createDetalle } from './detalle3d.js';
 
 export function createBaires(ctx) {
   const { game: g } = ctx;
@@ -65,6 +66,9 @@ export function createBaires(ctx) {
   const D = getBA();
   const hitos = D ? buildHitos(D, GROUND, ctx.scene) : null;
   const fach = D?.facades?.length ? buildFacades(D, GROUND, ctx.scene) : null;
+  // zonas con detalle fino (el Obelisco y alrededores): se arman de a poco, sin trabar la entrada
+  api.detail = null; let gone = false;
+  for (const Zm of D?.detail || []) createDetalle(ctx, D, Zm, GROUND).then((d) => { if (gone) { d.dispose(); return; } api.detail = d; if (Zm.id === 'obelisco') ctx.scene.remove(grp); }).catch((err) => console.warn('detalle', Zm.id, err));
   const SIGNS = D?.signs2 || [];
   const short = (n) => n.toUpperCase().replace(/^AVENIDA /, 'AV. ').replace(/^PASAJE /, 'PJE. ').replace(/^DIAGONAL /, 'DIAG. ');
   const plateTex = new Map();
@@ -114,6 +118,7 @@ export function createBaires(ctx) {
   api.markers = () => POIS.filter(([, x, z]) => Math.hypot(x - p.pos.x, z - p.pos.z) < 900).map(([label, x, z]) => ({ x, z, color: '#74b8ff', kind: 'poi', label, cat: 'lugares' }));
 
   api.update = (dt) => {
+    api.detail?.update(dt, p.pos);
     acc += dt; if (acc > 0.5) { acc = 0; refreshSigns(); }
     // de noche, el Obelisco iluminado por los reflectores
     const night = 1 - Math.min(1, Math.max(0, (ctx.uniforms.daylight.value - 0.2) / 0.4));
@@ -122,6 +127,6 @@ export function createBaires(ctx) {
     hitos?.update(p, w.renderDist * 16 * 0.85);
     fach?.update(p, w.renderDist * 16 * 1.25, Math.min(1, Math.max(0, (ctx.uniforms.daylight.value - 0.2) / 0.5)));
   };
-  api.dispose = () => { hitos?.dispose(); fach?.dispose(); ctx.scene.remove(signGrp); poleGeo.dispose(); poleMat.dispose(); plateGeo.dispose(); edgeMat.dispose(); for (const m of plateTex.values()) { m.map.dispose(); m.dispose(); } ctx.scene.remove(grp); geo.dispose(); mat.dispose(); tex.dispose(); door.geometry.dispose(); door.material.dispose(); };
+  api.dispose = () => { gone = true; api.detail?.dispose(); hitos?.dispose(); fach?.dispose(); ctx.scene.remove(signGrp); poleGeo.dispose(); poleMat.dispose(); plateGeo.dispose(); edgeMat.dispose(); for (const m of plateTex.values()) { m.map.dispose(); m.dispose(); } ctx.scene.remove(grp); geo.dispose(); mat.dispose(); tex.dispose(); door.geometry.dispose(); door.material.dispose(); };
   return api;
 }

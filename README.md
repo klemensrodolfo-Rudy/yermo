@@ -182,6 +182,8 @@ Preparación (una sola vez, en el proyecto de Supabase): correr [`supabase/schem
 
 **v14.10 — Personaje dibujado (con el estilo pintado)**: el protagonista y los demás jugadores con piezas de bordes redondeados, sombreado en tres tonos planos y contorno de tinta, en colores lisos. Apagado por defecto, como el resto del estilo.
 
+**v15.0 — El Obelisco, de verdad**: unas cinco cuadras a la redonda del Obelisco con detalle fino. `tools/osm/detalle.mjs` guarda las formas exactas del mapa (edificios, calles, sendas, canteros, andenes, semáforos, rejas, carteles y locales con nombre) en `data/ba_obelisco.json`, sin pasar por la grilla de 1 m; `js/detalle3d.js` arma la escena, `js/detalleGL.js` tiene los materiales (fachadas calculadas por píxel, sombras de toda la zona) y el posproceso (resplandor, curva de película, resolución automática), y `js/detalleTransito.js` el tránsito. Cómo es cada edificio va en `tools/osm/detalles.json`; lo que no está ahí es estimado. Para sumar otra zona: una entrada en `detail` de `tools/osm/regions.mjs`.
+
 **Base equipada** — Tipo de mundo con todo listo desde el inicio: hangar con autos y motos, helicóptero, bote, tren y vagoneta sobre vías, monturas, taller con todas las estaciones y cofres llenos, todos los planos aprendidos.
 
 **Reglas del mundo** — Al crear el mundo (y después desde la pausa): radiación sí/no, animales mutantes que atacan de día sí/no y humanos armados (bandidos, piratas y soldados) sí/no, apagado por defecto. En línea las decide el anfitrión. El nombre también se cambia desde la pausa.

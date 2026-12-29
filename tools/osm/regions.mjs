@@ -10,6 +10,8 @@ export const REGIONS = {
     lim: 1750,
     defaultHeight: 19, // sin dato: 6 pisos
     plazaTrees: true,
+    // zonas con detalle fino (js/detalle3d.js); overture: carpeta con las siluetas que faltan en OpenStreetMap
+    detail: [{ id: 'obelisco', x: 0, z: 0, r: 520, out: 'ba_obelisco', overture: 'ba_det', limpio: 100 }],
     // los edificios con la fachada dibujada a mano están en tools/osm/fachadas.json (zona: 'ba')
   },
   hurlingham: {

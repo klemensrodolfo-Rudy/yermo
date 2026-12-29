@@ -8,7 +8,7 @@ import { hitoColumn } from './hitos.js';
 export const GROUND = 48;
 export const BLEND = 70;
 // clases de suelo (ver tools/osm/build.mjs)
-const AGUA = 5, VIAS = 8, EDIF = 3, ANDEN = 10, HITO = 11, BARCO = 12, TEJA = 1151, YELLOW = 1026;
+const AGUA = 5, VIAS = 8, EDIF = 3, ANDEN = 10, HITO = 11, BARCO = 12, FACHADA = 13, MACIZO = 255, INVISIBLE = 1153, TEJA = 1151, YELLOW = 1026;
 const SURFACE = [1150, 11, 84, 0, 1038, 47, 1035, 1026, 8, 4];
 // materiales de fachada (índices que guarda el conversor)
 const MAT = [9, 1116, 1043, 9, 13, 1044, 1033, 1036, 1034, 1031, 14, 1038, 1049];
@@ -63,12 +63,15 @@ export function makePorteno(gen) {
       }
       put(G, 2); return;
     }
+    // zona con detalle fino: la vereda contra la fachada (con un choque que no se ve) y bloques macizos adentro
+    if (c === FACHADA) { put(G, 1150); for (let y = G + 1; y <= G + 4; y++) put(y, INVISIBLE); return; }
+    if (c === EDIF && D.mat[i] === MACIZO) { for (let y = G; y <= G + D.hgt[i]; y++) put(y, CONC); return; }
     if (c !== EDIF) {
       put(G, SURFACE[c] ?? 1150);
       if (c === VIAS) put(G + 1, 101);
       // faroles reales (los que están cargados en el mapa)
       const lamps = D.lampGrid.get(Math.floor(x / 8) + ',' + Math.floor(z / 8));
-      if (lamps) for (const [lx, lz] of lamps) if (lx === x && lz === z) { for (let y = G + 1; y <= G + 5; y++) put(y, POST); put(G + 6, LAMP); }
+      if (lamps && !D.detail?.some((q) => Math.hypot(x - q.x, z - q.z) < q.r)) for (const [lx, lz] of lamps) if (lx === x && lz === z) { for (let y = G + 1; y <= G + 5; y++) put(y, POST); put(G + 6, LAMP); }
       return;
     }
     // ---------- edificio con su altura real ----------
@@ -112,6 +115,8 @@ export function makePorteno(gen) {
         const hgt = th ? Math.max(4, Math.min(16, th)) : [7, 6, 8, 6, 9][kind];
         const r = kind === 4 ? 2.5 : [3.2, 3, 3.8, 3, 2.5][kind] * (0.85 + hash2(s + 1701, tx, tz) * 0.3);
         const d = Math.hypot(dx, dz);
+        // en la zona con detalle los árboles se dibujan aparte: queda sólo el choque del tronco
+        if (D.detail?.some((q) => Math.hypot(tx - q.x, tz - q.z) < q.r)) { if (!dx && !dz) for (let y = G + 1; y <= G + 4; y++) put(y, INVISIBLE); continue; }
         if (d > r + 0.5) continue;
         if (dx === 0 && dz === 0) for (let y = G + 1; y < G + hgt; y++) put(y, kind === 4 ? 232 : kind === 3 && y < G + 3 ? 232 : LOG);
         const leaf = [206, 1148, 206, 1149, 233][kind];

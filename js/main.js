@@ -47,6 +47,8 @@ import { createFriends13 } from './friends13.js';
 import { createMemories } from './memories.js';
 import { createBaires } from './baires.js';
 import { createTaxi } from './taxi.js';
+import { createPost } from './detalleGL.js';
+let post = null; // resplandor y curva de película (zonas con detalle fino)
 import { loadBA, isReal } from './badata.js';
 import { createTreasure } from './treasure.js';
 import { Cloud } from './cloud.js';
@@ -112,6 +114,8 @@ const uniforms = {
   // viento (dirección × fuerza) y lluvia, para plantas, hojas y agua
   wind: { value: new THREE.Vector2(0.3, 0.1) }, rain: { value: 0 },
   // nieve acumulada y sombras de nubes sobre el terreno
+  // sombra de las zonas con detalle fino (detalle3d.js)
+  zShadow: { value: null }, zMatrix: { value: new THREE.Matrix4() }, zOn: { value: 0 },
   snow: { value: 0 }, cloudOff: { value: new THREE.Vector2() }, cloudCov: { value: 0.45 },
 };
 const vert = /* glsl */`
@@ -177,6 +181,14 @@ const frag = (water) => /* glsl */`
     if (i == 1) return vec3(0.55, 1.0, 0.4); if (i == 2) return vec3(0.8, 0.5, 1.0); if (i == 3) return vec3(0.7, 0.85, 1.0);
     if (i == 4) return vec3(1.0, 0.3, 0.22); if (i == 5) return vec3(1.0, 0.5, 0.18); if (i == 6) return vec3(0.4, 0.9, 1.0); if (i == 7) return vec3(1.0, 0.95, 0.85);
     return vec3(1.0, 0.7, 0.4);
+  }
+  uniform sampler2D zShadow; uniform mat4 zMatrix; uniform float zOn;
+  float zoneAt(vec3 wp) {
+    vec3 c = (zMatrix * vec4(wp, 1.0)).xyz * 0.5 + 0.5;
+    if (c.x < 0.002 || c.x > 0.998 || c.y < 0.002 || c.y > 0.998 || c.z > 1.0) return 1.0;
+    float s = 0.0;
+    for (int i = 0; i < 4; i++) s += step(c.z - 0.0011, textureLod(zShadow, c.xy + (vec2(float(i / 2), float(i - (i / 2) * 2)) - 0.5) / 2048.0, 0.0).r);
+    return s * 0.25;
   }
   float shadowAt(vec3 wp) {
     vec4 sc = shadowMatrix * vec4(wp, 1.0);
@@ -272,6 +284,7 @@ const frag = (water) => /* glsl */`
     }
     float shadowF = 1.0;
     if (shadowOn > 0.5 && vLit.x > 0.6 && vDepth < 80.0) { shadowF = shadowAt(vWorld + vec3(0.0, 0.02, 0.0)); sky *= mix(0.5, 1.0, shadowF); }
+    if (zOn > 0.5 && vLit.x > 0.5) { float zs = zoneAt(vWorld + N * 0.3); sky *= mix(0.5, 1.12, min(zs, shadowF)); shadowF = min(shadowF, zs); }
     float blk = pow(vLit.y, 1.25);
     vec3 Ls = sunDir.y > -0.05 ? sunDir : -sunDir;
     vec3 V = normalize(cameraPosition - vWorld);
@@ -394,7 +407,7 @@ const skyUniforms = {
   time: { value: 0 }, clouds: { value: 0.45 }, aurora: { value: 0 }, cloudDark: { value: 0 }, cloudOff: { value: new THREE.Vector2() },
   eclipse: { value: 0 }, meteors: { value: 0 },
 };
-const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.ShaderMaterial({
+const sky = new THREE.Mesh(new THREE.SphereGeometry(940, 24, 16), new THREE.ShaderMaterial({
   uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false,
   vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
@@ -464,7 +477,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.Shad
       #include <colorspace_fragment>
     }`,
 }));
-sky.renderOrder = -1;
+sky.renderOrder = 5; // el cielo al final: sólo se calcula donde no hay nada adelante
 scene.add(sky);
 
 // ---------- Partículas de ceniza ----------
@@ -474,7 +487,7 @@ const ashPos = new Float32Array(ASH * 3);
 for (let i = 0; i < ASH * 3; i++) ashPos[i] = (Math.random() - 0.5) * 60;
 ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
 const ashMat = new THREE.PointsMaterial({ color: 0xbcb4a8, size: 0.07, transparent: true, opacity: 0.7, depthWrite: false });
-const ash = new THREE.Points(ashGeo, ashMat);
+const ash = new THREE.Points(ashGeo, ashMat); // (en las zonas con detalle fino no se dibuja)
 ash.frustumCulled = false;
 scene.add(ash);
 
@@ -1566,6 +1579,7 @@ $('#optAmb').value = settings.ambVol ?? 70;
 $('#optQuality').onchange = (e) => { settings.quality = e.target.value; applySettings(); };
 $('#optBattery').onchange = (e) => { settings.battery = e.target.checked; applySettings(); flash(settings.battery ? '🔋 Ahorro de batería: 30 cuadros por segundo y menos efectos' : 'Ahorro de batería desactivado'); };
 $('#optAutoDist').onchange = (e) => { settings.autoDist = e.target.checked; applySettings(); if (!settings.autoDist && game) game.world.renderDist = game.meta.renderDist || game.world.renderDist; };
+$('#optCine').onchange = (e) => { settings.cine = e.target.checked; applySettings(); }; $('#optCine').checked = settings.cine !== false;
 $('#optBattery').checked = !!settings.battery; $('#optAutoDist').checked = settings.autoDist !== false;
 // sin conexión: se puede jugar igual (lo online y la nube quedan para cuando vuelva internet)
 function onlineState() { const off = !navigator.onLine; $('#offlineNote').hidden = !off; }
@@ -1791,7 +1805,7 @@ addEventListener('touchopts', () => input.applyTouchOpts(settings));
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 0, hudAcc = 0;
 const gen = { g: null, seed: null };
 // versión visible (cambiarla en cada actualización publicada)
-const VERSION = '14.10 · 2026-10-17';
+const VERSION = '15.0 · 2026-12-29';
 document.querySelectorAll('.ver').forEach((e) => (e.textContent = 'YERMO v' + VERSION));
 let wasPlaying = null;
 document.body.classList.add('ctl'); // esta versión controla cuándo se ven los controles táctiles
@@ -1834,7 +1848,7 @@ function loop(now) {
     renderer.render(scene, camera);
     return;
   }
-  ash.visible = true;
+  ash.visible = !game.baires?.detail?.inside; // en las zonas con detalle fino no hay ceniza
   const { player, world, mobs, sim, drops, vehicles, projectiles, weather } = game;
   const auth = isAuthority();
   mobs.authority = drops.authority = vehicles.authority = weather.authority = sim.authority = auth;
@@ -1982,7 +1996,10 @@ function loop(now) {
   }
 
   game.features.preRender();
-  renderer.render(scene, camera);
+  const det = game.baires?.detail;
+  det?.preRender(game.player.pos);
+  if (det?.inside && settings.cine !== false && settings.quality !== 'bajo') (post ||= createPost(renderer)).render(scene, camera, det.night || 0);
+  else renderer.render(scene, camera);
   if (game.features.wantPhoto) game.features.capture();
   game.album?.grab();
   if (!paused && !ui.open && !game.player.dead && !game.meta.remote && now - (game.thumbT || 0) > (game.meta.thumb ? 90000 : 8000)) {

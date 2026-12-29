@@ -2,6 +2,7 @@
 import { itemName } from './blocks.js';
 
 export const NEWS = [
+  ['15.0', 'El Obelisco, de verdad', [[1116, 'Unas cinco cuadras a la redonda del Obelisco rehechas con las formas exactas del mapa: molduras, balcones, persianas, equipos de aire y vidrios que reflejan el cielo.'], [1035, 'La plaza con las letras BA de plantas, las banderas y los canteros; el Metrobús, los semáforos y las rejas en su lugar.'], [191, 'Más de 300 locales con su nombre real, y tránsito que respeta las manos y los semáforos.'], [1117, 'De noche: ventanas prendidas, pantallas, faroles y resplandor. Se ve toda la zona, sin niebla cerca.']]],
   ['14.9', 'Palomas que vuelan', [[314, 'Si caminás o corrés hacia las palomas de las plazas, levantan vuelo y bajan planeando más lejos.']]],
   ['14.7', 'Fichas de fachadas', [[1116, 'Las fachadas de los edificios porteños ahora salen de fichas (tools/osm/fachadas.json) que dibuja un mismo dibujante: se pueden corregir sin tocar código.'], [247, 'Un script baja la foto de Street View de un edificio y le pide a una IA local (Ollama) que complete la ficha, para revisarla a mano.']]],
   ['14.6', 'Carruaje y fragata', [[445, 'El taxi ahora es un carruaje tirado por un caballo: vas en el pescante al lado del cochero.'], [445, 'Indicaciones del viaje: por qué calle vas, dónde doblás y a cuántos metros.'], [1058, 'La Fragata Sarmiento en Puerto Madero ya no es un edificio: es el barco, con sus mástiles y su cubierta.']]],

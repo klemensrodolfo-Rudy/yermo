@@ -2,7 +2,7 @@
 # Necesita: pip install duckdb. Uso: python tools/osm/overture.py hurlingham  (lee tools/osm/<zona>/bbox.json de dl_api.mjs)
 import duckdb, sys, json, time, os
 from collections import Counter
-RELEASE = '2026-09-23.0'
+RELEASE = '2026-12-16.0'
 d = os.path.join(os.path.dirname(__file__), sys.argv[1])
 b = json.load(open(os.path.join(d, 'bbox.json')))
 con = duckdb.connect()
