@@ -297,6 +297,7 @@ export function buildFacades(D, G, scene) {
     try { const it = buildOne(F, G + 1); scene.add(it.grp); items.push(it); } catch (err) { console.warn('fachada', F.style, err); }
   }
   return {
+    groups: items.map((i) => i.grp),
     update(p, far = 700, day = 1) {
       // distancia al borde más cercano del edificio
       for (const it of items) { const [x0, x1, z0, z1] = it.bb; it.grp.visible = Math.hypot(Math.max(x0 - p.pos.x, 0, p.pos.x - x1), Math.max(z0 - p.pos.z, 0, p.pos.z - z1)) < far; }

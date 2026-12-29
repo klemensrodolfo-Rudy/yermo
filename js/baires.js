@@ -68,7 +68,7 @@ export function createBaires(ctx) {
   const fach = D?.facades?.length ? buildFacades(D, GROUND, ctx.scene) : null;
   // zonas con detalle fino (el Obelisco y alrededores): se arman de a poco, sin trabar la entrada
   api.detail = null; let gone = false;
-  for (const Zm of D?.detail || []) createDetalle(ctx, D, Zm, GROUND).then((d) => { if (gone) { d.dispose(); return; } api.detail = d; if (Zm.id === 'obelisco') ctx.scene.remove(grp); }).catch((err) => console.warn('detalle', Zm.id, err));
+  for (const Zm of D?.detail || []) createDetalle(ctx, D, Zm, GROUND).then((d) => { if (gone) { d.dispose(); return; } api.detail = d; d.relight([...(hitos?.groups || []), ...(fach?.groups || [])]); if (Zm.id === 'obelisco') ctx.scene.remove(grp); }).catch((err) => console.warn('detalle', Zm.id, err));
   const SIGNS = D?.signs2 || [];
   const short = (n) => n.toUpperCase().replace(/^AVENIDA /, 'AV. ').replace(/^PASAJE /, 'PJE. ').replace(/^DIAGONAL /, 'DIAG. ');
   const plateTex = new Map();
@@ -124,8 +124,9 @@ export function createBaires(ctx) {
     const night = 1 - Math.min(1, Math.max(0, (ctx.uniforms.daylight.value - 0.2) / 0.4));
     mat.emissiveIntensity = 0.28 + night * 0.45;
     grp.visible = Math.hypot(p.pos.x, p.pos.z) < 900;
-    hitos?.update(p, w.renderDist * 16 * 0.85);
-    fach?.update(p, w.renderDist * 16 * 1.25, Math.min(1, Math.max(0, (ctx.uniforms.daylight.value - 0.2) / 0.5)));
+    const det = api.detail?.inside ? 460 : 0; // adentro de la zona se ven de lejos
+    hitos?.update(p, Math.max(det, w.renderDist * 16 * 0.85));
+    fach?.update(p, Math.max(det, w.renderDist * 16 * 1.25), Math.min(1, Math.max(0, (ctx.uniforms.daylight.value - 0.2) / 0.5)));
   };
   api.dispose = () => { gone = true; api.detail?.dispose(); hitos?.dispose(); fach?.dispose(); ctx.scene.remove(signGrp); poleGeo.dispose(); poleMat.dispose(); plateGeo.dispose(); edgeMat.dispose(); for (const m of plateTex.values()) { m.map.dispose(); m.dispose(); } ctx.scene.remove(grp); geo.dispose(); mat.dispose(); tex.dispose(); door.geometry.dispose(); door.material.dispose(); };
   return api;

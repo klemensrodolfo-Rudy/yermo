@@ -40,5 +40,12 @@
     "1090520410": { "estilo": 2, "color": "#34424e", "base": 6 },
     "155459341": { "estilo": 5, "color": "#d9d4c8", "moldura": "#e9e6de", "paso": 3.0, "base": 6, "letreros": [{ "lado": "E", "y": 31, "alto": 2, "texto": "NH HOTELS", "color": "#2d2f33", "fondo": "", "en": 0.6 }] },
     "265165227": { "estilo": 5, "color": "#6d7f92", "moldura": "#8c98a3", "paso": 1.8, "base": 6 }
+  },
+  "hurlingham": {
+    "139985330": { "omitir": true },
+    "1349988094": { "estilo": 4, "color": "#a5533a", "moldura": "#3c4a44", "alto": 3.6, "teja": false },
+    "1349981223": { "estilo": 0, "color": "#ece9e2", "moldura": "#f5f3ee", "alto": 3.8, "teja": false },
+    "286714464": { "estilo": 2, "color": "#2c3238", "moldura": "#e8e6e1", "alto": 6.5, "teja": false, "letreros": [{ "lado": "O", "y": 5.2, "alto": 0.9, "texto": "MACRO", "color": "#ffffff", "fondo": "#003f87" }] },
+    "1279924895": { "estilo": 4, "color": "#d9d3c4", "moldura": "#e6e1d4", "alto": 7, "teja": false, "letreros": [{ "lado": "S", "y": 4.6, "alto": 0.8, "texto": "IGLESIA REY DE REYES", "color": "#2a3550", "fondo": "" }] }
   }
 }

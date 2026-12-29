@@ -413,7 +413,7 @@ console.log('fachadas', facades.map((f) => f.style + ':' + f.pts.length + (f.mai
 
 // ---------- zonas con detalle fino (ver detalle.mjs) ----------
 const skipD = new Set(FICHAS.flatMap((f) => [f.osm?.way, f.osm?.rel]).filter(Boolean));
-for (const Z of R.detail || []) buildDetail(Z, { all, proj, at, cls, hgt, mat, rings, fill, inPoly, segDist, joinRing, roads, roadsByNode, dirAt, skip: skipD, HERE, OUT });
+for (const Z of R.detail || []) buildDetail(Z, { all, proj, at, cls, hgt, mat, rings, fill, inPoly, segDist, joinRing, roads, roadsByNode, dirAt, skip: skipD, HERE, OUT, park, facades, landmarks, stroke });
 
 // ---------- nombres de las calles en una grilla de 4 m (para las indicaciones del viaje) ----------
 const NS = 4, NW = Math.ceil(W / NS), NH = Math.ceil(H / NS), nameGrid = new Uint16Array(NW * NH), streetNames = [''];

@@ -21,6 +21,8 @@ export const REGIONS = {
     approxRot: 45.5,
     axis: { name: /^Pedro de Mendoza$/, near: [-34.5883, -58.6275], radius: 700 },
     rect: [-650, -1850, 1300, 350],
+    // la plaza Ravenscroft, la Santa Trinidad y las estaciones Rubén Darío y Hurlingham
+    detail: [{ id: 'hurlingham', x: -90, z: -130, r: 400, out: 'hurlingham_centro', overture: 'hurlingham', barrio: true }],
     defaultHeight: 4, // sin dato: casas de una planta
     bigHeight: [600, 7], // los galpones y edificios grandes sin dato, de 7 m
     suburb: true, // terrenos con jardín, veredas angostas, techos de tejas

@@ -112,9 +112,24 @@ export function makeMaterials(u) {
         vec3 alb = wall, emi = vec3(0.); float refl = 0., ao = 1., gl = 0.; vec3 gcol = vec3(0.);
         float fine = 1. - smoothstep(.05, .30, PX); // detalle fino sólo de cerca
         bool ground = street && y < B;
-        float top = S == 1 ? 1.2 : .9;
+        float top = S == 1 ? 1.2 : (fl & 8) != 0 ? .30 : .9; bool casa = (fl & 8) != 0;
+        if ((fl & 16) != 0) { // ladrillo a la vista
+          vec2 bq = vec2(x / .24, y / .075); bq.x += .5 * step(1., mod(bq.y, 2.)); vec2 bc = floor(bq), bf = fract(bq); float jn = max(step(bf.x, .05), step(bf.y, .15)), bl = smoothstep(.030, .008, PX);
+          wall = mix(vec3(dot(wall, vec3(.3, .6, .1))), wall, .70) * 1.22; vec3 lejos = mix(wall, vec3(.26, .235, .21), .16) * (.90 + .16 * vn(vec2(x, y) * 1.3));
+          wall = mix(lejos, mix(wall * (.72 + .55 * h21(bc)), vec3(.26, .235, .21) * (.8 + .3 * stain), jn), bl); alb = wall; }
 
-        if (S == 4 || (!street && S != 2 && h11(sd * 5.7 + 1.) < .55)) {
+        if (S == 7) { // tejas: hileras de medias cañas, con musgo y alguna más quemada
+          vec2 tq = vec2(x / .23, y / .36); vec2 tc = floor(tq), tf = fract(tq); float bl = smoothstep(.16, .04, PX);
+          float cv = sin(tf.x * 3.1416), rw = smoothstep(.0, .12, tf.y); alb = mix(vec3(dot(vCol, vec3(.3, .6, .1))), vCol, .66) * (.74 + .34 * vn(vec2(x, y) * .7) + .10 * stain); alb = mix(alb, alb * (.45 + .75 * cv) * (.55 + .45 * rw) * (.82 + .36 * h21(tc)), bl);
+          alb = mix(alb, vec3(.10, .11, .07), smoothstep(.62, .9, vn(vec2(x * .8 + sd * 7., y * 1.3))) * .35);
+          N = normalize(N + T * (tf.x - .5) * .9 * bl); ao = 1.;
+        } else if (S == 8) { // mosaico chico (Rubén Darío), con pilares grises cada tanto
+          vec2 mq = vec2(x, y) / .13; vec2 mf = fract(mq); float bl = smoothstep(.07, .02, PX), j = max(step(mf.x, .09), step(mf.y, .09));
+          alb = vCol * (.86 + .14 * stain); alb = mix(alb, mix(alb * (.90 + .20 * h21(floor(mq))), vec3(.62, .60, .52), j), bl);
+          float pl = bx(vec2(fract(x / bay) * bay - bay * .5, 0.), vec2(.16, 99.)); alb = mix(alb, vTrim * (.85 + .15 * stain), max(pl, step(y, .22))); alb *= 1. - .3 * smoothstep(.5, .0, H - y);
+        } else if (S == 9) { // chapa acanalada
+          float cv = .5 + .5 * sin(x * 6.2832 / .18), bl = smoothstep(.09, .03, PX); alb = vCol * (.80 + .25 * vn(vec2(x * .4, y * .5) + sd)); alb *= mix(1., .62 + .50 * cv, bl); N = normalize(N + T * cos(x * 6.2832 / .18) * .5 * bl); alb = mix(alb, vec3(.24, .12, .06), smoothstep(.74, .92, vn(vec2(x * .7, y * .9) + sd * 5.)) * .5);
+        } else if (S == 4 || (!street && S != 2 && h11(sd * 5.7 + 1.) < .55)) {
           // medianera: revoque liso, humedad y alguna ventanita
           float n = max(1., floor(L / 6.)), bw = L / n, bi = floor(x / bw), fi = floor(y / fh); vec2 p = vec2(fract(x / bw) - .5, fract(y / fh) - .5) * vec2(bw, fh);
           alb *= .92 + .10 * vn(vec2(x * .35, y * .35)); alb = mix(alb, alb * vec3(.70, .68, .64), smoothstep(.55, .85, vn(vec2(x * .5 + sd, y * .09))) * .6);
@@ -186,6 +201,9 @@ export function makeMaterials(u) {
           else if (S == 5) { hw = vec2(bw * .5 - .14, .72); sill = 1.05; }
           else { hw = vec2(min(.80, bw * .32), .76); sill = .92; }
           hw.y = min(hw.y, (f0 - sill - .32) * .5);
+          int pt = 0; // 1: puerta · 2: portón del garaje
+          if (casa) { hw.x = min(bw * .30, .85); if (street && fi < .5) { float db = floor(h11(sd * 3.7) * n), gb = floor(h11(sd * 9.9 + 2.) * n); if (bi == db) { pt = 1; hw = vec2(.46, 1.04); sill = .04; } else if (bi == gb && n > 2.5 && h11(sd * 5.5) < .6) { pt = 2; hw = vec2(min(1.35, bw * .46), 1.10); sill = .02; } } }
+          if (pt == 0) hw.y = min(hw.y, max(.42, (f0 - sill - .25) * .5));
           vec2 p = vec2(lx, ly - sill - hw.y);
           // revoque y relieves del muro
           if (S == 1) { float j = ln(fract(y / .62) * .62 - .31, .012) * step(y, B + f0 * 2.) * fine; alb *= 1. - .30 * j;
@@ -212,6 +230,7 @@ export function makeMaterials(u) {
             float pc = h11(sd * 6.1); vec3 slat = pc < .35 ? vec3(.52, .49, .42) : pc < .6 ? vec3(.34, .26, .17) : pc < .8 ? vec3(.60, .60, .58) : vec3(.20, .24, .20);
             slat *= .82 + .18 * sin(q.y * 125.) * fine + (h11(id) - .5) * .15;
             // vidrio: dos hojas con marco
+            if (pt > 0) { ps = 1.; float wd = h11(sd * 12.1); vec3 w0 = wd < .45 ? vec3(.19, .115, .065) : wd < .7 ? vec3(.26, .17, .10) : wd < .85 ? vec3(.30, .31, .30) : vec3(.06, .13, .09); slat = w0 * (.80 + .30 * vn(vec2(q.x * 22., q.y * 1.5))); float pn = pt == 1 ? max(ln(abs(q.x) - .26, .02), ln(abs(q.y + .1) - .5, .02)) : ln(fract((q.y + 2.) / .37) * .37 - .185, .015); slat *= 1. - .45 * pn; }
             float fr = max(1. - bx(q, hw - .055), ln(q.x, .03)); if (S == 1) fr = max(fr, ln(q.y - hw.y * .42, .022)); if (S == 3) fr = max(1. - bx(vec2(0., q.y), hw - .05), ln(fract(q.x / 1.1) * 1.1 - .55, .025));
             vec3 fc = h11(sd * 8.3) < .55 ? vec3(.62, .60, .56) : vec3(.10, .09, .085);
             vec3 cur = mix(vec3(.05, .055, .06), vec3(.40, .38, .34) * (.7 + .3 * sin(q.x * 40. + id)), step(.45, h11(id * 4.7)) * .75);
@@ -260,6 +279,10 @@ export function makeMaterials(u) {
         else if (K == 5) { a = vec3(.36, .355, .34) * (.8 + .3 * vn(p * 4.)); }
         else if (K == 6) { a = mix(vec3(.10), vec3(.13, .22, .19), .45 + .5 * vn(p * 5.)); }
         else if (K == 7) { vec2 q = p * 7.; q.x += step(.5, fract(q.y * .5)) * .5; vec2 c = floor(q), f = abs(fract(q) - .5); float j = smoothstep(.40, .47, max(f.x, f.y)); a = vec3(.25, .24, .235) * (.72 + .45 * h21(c)); a = mix(a, a * mix(1., .35, j), fine); }
+        else if (K == 10) { vec2 q = p / .3, c = floor(q), f = abs(fract(q) - .5); a = vec3(.27, .10, .065) * (.80 + .35 * h21(c)); a *= mix(1., .62, step(.47, max(f.x, f.y)) * fine); }
+        else if (K == 11) { float g = vn(p * 9.) * .5 + vn(p * 27.) * .5, t = smoothstep(.46, .70, vn(p * .11 + 3.) * .7 + vn(p * .43) * .3); a = mix(vec3(.050, .078, .024), vec3(.135, .155, .060), g * (.6 + .6 * big)); a = mix(a, vec3(.20, .135, .080) * (.75 + .4 * g), t); { vec2 lc = floor(p * 9.), lf = fract(p * 9.) - .5; float an = h21(lc) * 6.28; lf = mat2(cos(an), -sin(an), sin(an), cos(an)) * lf; a = mix(a, vec3(.20, .12, .055), step(.86, h21(lc + 3.)) * step(length(lf * vec2(1., 2.2)), .42) * step(.5, vn(p * .2 + 8.)) * .6 * fine); } }
+        else if (K == 12) { float g = h21(floor(p * 13.)); a = mix(vec3(.17, .155, .14), vec3(.09, .075, .065), g * fine + .5 * (1. - fine)) * (.8 + .4 * big); }
+        else if (K == 13) { a = vec3(.085, .062, .045) * (.7 + .6 * vn(p * 7.)); }
         else if (K == 9) { a = mix(vec3(.10, .065, .035), vec3(.17, .11, .06), vn(p * 13.)); }
         else { vec2 q = p / .4, c = floor(q), f = abs(fract(q) - .5); float j = step(.475, max(f.x, f.y)); a = vec3(.36, .355, .345) * (.80 + .16 * h21(c) + big * .16); a *= mix(1., .62, j * fine); }
         float sh = sunShadow(vW, N);
@@ -296,6 +319,15 @@ export function makeMaterials(u) {
         #include <colorspace_fragment>
       }`,
   });
+  const mapped = (o) => mk({
+    side: THREE.DoubleSide, vertexShader: `${VTX} varying vec2 vUv; varying vec3 vW, vN; void main(){ vUv = uv; vec4 w = wpos(position); vW = w.xyz; vN = wnor(normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `${COMMON} uniform sampler2D tmap; uniform float hasMap, cut; uniform vec3 tint; varying vec2 vUv; varying vec3 vW, vN;
+      void main(){ vec4 t = hasMap > .5 ? texture2D(tmap, vUv) : vec4(1.); if (t.a < cut) discard; vec3 N = normalize(vN); if (dot(N, cameraPosition - vW) < 0.) N = -N;
+        vec3 a = mix(vec3(dot(t.rgb, vec3(.3, .6, .1))), t.rgb, .74) * tint * (.92 + .14 * vn(vec2(vW.x + vW.z, vW.y) * 1.7)); float hy = vW.y - 49.;
+        gl_FragColor = vec4(foggy(shade(a, N, .78 + .22 * smoothstep(0., 5., hy), vW, sunShadow(vW, N)), vW), 1.);
+        #include <colorspace_fragment>
+      }`,
+  }, { tmap: { value: o.map || null }, hasMap: { value: o.map ? 1 : 0 }, cut: { value: o.alphaTest || 0 }, tint: { value: o.map ? new THREE.Color(1, 1, 1) : o.color } });
   // carteles con texto (un atlas) y placas
   const text = (map) => mk({
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
@@ -359,7 +391,7 @@ export function makeMaterials(u) {
         #include <colorspace_fragment>
       }`,
   }, { tmap: { value: map } });
-  return { base, facade, ground, prop, text, rail, led, leaf };
+  return { base, facade, ground, prop, mapped, text, rail, led, leaf };
 }
 
 // ---------- posproceso: resplandor, curva de película y suavizado de bordes ----------

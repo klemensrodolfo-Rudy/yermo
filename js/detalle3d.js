@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { makeMaterials } from './detalleGL.js';
 import { createTraffic } from './detalleTransito.js';
+import { hurlinghamGround, hurlinghamScene } from './detalleHurlingham.js';
+import { createTrains } from './detalleTrenes.js';
 
 const hash = (n) => { let x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const lin = (c) => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
@@ -75,7 +77,13 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
   const PAL = ['#d8cdb4', '#cfc3aa', '#e2dccd', '#c9bfa9', '#ddd6c4', '#b9ad97', '#d5cfc2', '#c4bbab', '#e6e2d8', '#bfb39a'];
   // los colores del mapa vienen muy puros: se apagan un poco, como la pintura al sol
   const tone = (c) => { const k = new THREE.Color(c), h = {}; k.getHSL(h, THREE.SRGBColorSpace); return '#' + k.setHSL(h.h, Math.min(h.s * 0.42, 0.34), Math.min(0.84, h.l * 0.96), THREE.SRGBColorSpace).getHexString(); };
+  const CASA = ['#ece8df', '#e6dcc4', '#f1efe9', '#d9c7a4', '#e3d9c9', '#cfd6d2', '#e9d8c2', '#d8d2c6', '#c9b79a'], TEJA = ['#8f4c36', '#82452f', '#98593f', '#6f4233', '#625f5b'];
   const styleOf = (b) => {
+    if (Z.barrio) { // casas y locales de barrio: planta baja o dos plantas, revoque o ladrillo, tejas o terraza
+      const f = Z.fichas[b.i] || {}, s = hash(b.i % 9973 + 0.37), s2 = hash(b.i % 7919 + 5.1), h = f.alto || b.h, big = h > 6.4, com = b.w.some((w) => w[4] === 2), lad = !f.color && s2 < 0.3;
+      const o = { estilo: 0, paso: 2.9 + s * 0.8, piso: 3, base: 0, com, casa: !com || h > 5, lad, teja: !com && !big && s > 0.28, tejaC: TEJA[Math.floor(s2 * 37 % TEJA.length)], color: lad ? ['#7d5546', '#85594a', '#6f4c40'][Math.floor(s * 3)] : CASA[Math.floor(s * 97 % CASA.length)], alto: h, ...f };
+      o.moldura ||= lad ? '#e8e4da' : '#f3f1eb'; return o;
+    }
     const f = Z.fichas[b.i]; const s = hash(b.i % 9973 + 0.37), s2 = hash(b.i % 7919 + 5.1), h = f?.alto || b.h;
     const d = h > 60 ? { estilo: s < 0.5 ? 5 : 2 } : { estilo: h < 9 ? 0 : s < 0.34 ? 1 : s < 0.76 ? 0 : s < 0.9 ? 5 : 3 };
     const o = { paso: d.estilo === 5 ? 1.8 + s2 : 2.9 + s2 * 0.7, piso: 3.05 + s * 0.4, base: h < 7 ? Math.min(h - 0.9, 4.4) : 4.5 + Math.floor(s2 * 2) * 0.8, color: b.c && /^#|^[a-z]+$/i.test(b.c) ? tone(b.c) : PAL[Math.floor(s2 * PAL.length)], ...d, ...(f || {}) };
@@ -88,6 +96,7 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
   let done = 0;
   for (const b of Z.buildings) {
     if (++done % 60 === 0) await pause();
+    if (Z.fichas[b.i]?.omitir) continue;
     const S = styleOf(b), H = S.alto, n = b.p.length / 2, P = (i) => [b.p[((i + n) % n) * 2], b.p[((i + n) % n) * 2 + 1]], sd = hash(b.i % 104729 + 0.7);
     const col = lin(S.color), trim = lin(S.moldura), info = [];
     // lados completos, con su normal hacia afuera; u crece hacia la derecha mirando la pared
@@ -98,7 +107,7 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
       const u0 = (fwd ? t0 : 1 - t1) * L, u1 = (fwd ? t1 : 1 - t0) * L;
       const Q = (u, y, o = 0) => [O[0] + T[0] * u + nx * o, G + y, O[1] + T[1] * u + nz * o];
       const near = Math.hypot(O[0] - Z.x, O[1] - Z.z);
-      const street = !!st, flags = (street ? 1 : 0), dim = [L, H, street ? S.base : 0, S.estilo], par = [S.paso, S.piso, sd, flags];
+      const street = !!st, shopW = Z.barrio && st === 2, flags = (street ? 1 : 0) + (S.casa && !shopW ? 8 : 0) + (S.lad ? 16 : 0), dim = [L, H, shopW ? Math.min(3.7, H - 0.1) : street ? S.base : 0, S.estilo], par = [S.paso, S.piso, sd, flags];
       const ex = { aDim: dim, aPar: par, aCol: col, aTrim: trim };
       const yb = y0 > 0 ? Math.max(0, y0 - 1.4) : 0; // baja un poco más que el techo vecino, para que no quede una ranura
       walls.quad(Q(u0, yb), Q(u1, yb), Q(u1, H), Q(u0, H), [nx, 0, nz], ex, [u0, yb, u1, yb, u1, H, u0, H]);
@@ -106,7 +115,8 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
       if (!street || L < 2.5 || u1 - u0 < 2.5) continue;
       const mold = (y, h, d, c2 = trim) => { const m = Q((u0 + u1) / 2, y + h / 2, d / 2 - 0.02); props.box(m[0], m[1], m[2], u1 - u0 + d * 1.2, h, d, W.yaw, pc(c2), true); };
       const top = S.estilo === 1 ? 1.2 : 0.9;
-      if (y0 < H - 3 && S.estilo !== 4 && S.estilo !== 2) { // cornisa y molduras que asoman de verdad
+      if (Z.barrio) { if (S.estilo !== 2 && !S.teja) mold(H - 0.12, 0.14, 0.14); if (shopW && H > 3.5) { const m = Q((u0 + u1) / 2, 3.55, 0.75); props.box(...m, u1 - u0, 0.16, 1.5, W.yaw, pc(hash(sd * 77) < 0.5 ? '#b9b5ab' : S.moldura), true); } }
+      else if (y0 < H - 3 && S.estilo !== 4 && S.estilo !== 2) { // cornisa y molduras que asoman de verdad
         mold(H - top - 0.02, 0.34, S.estilo === 1 ? 0.62 : 0.38); mold(H - top - 0.26, 0.24, S.estilo === 1 ? 0.36 : 0.2); mold(H - 0.14, 0.16, 0.16);
         if (y0 < S.base) mold(S.base - 0.3, 0.3, 0.26);
       }
@@ -119,7 +129,7 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
         props.box(...s1, u1 - u0, 0.16, 1.2, W.yaw, pc(trim), true); props.box(...s2, u1 - u0, 0.62, 0.09, W.yaw, pc(col), true);
         if (near < 260) for (let u = u0 + S.paso; u < u1 - 1; u += S.paso) { const q = Q(u, y + f0 / 2, 0.58); props.box(...q, 0.12, f0, 1.1, W.yaw, pc(trim)); }
       }
-      if (S.estilo === 0 || S.estilo === 1 || S.estilo === 5) { // equipos de aire y balcones, sobre los mismos ejes de las ventanas
+      if (!Z.barrio && (S.estilo === 0 || S.estilo === 1 || S.estilo === 5)) { // equipos de aire y balcones, sobre los mismos ejes de las ventanas
         const nb = Math.max(1, Math.floor((L - 0.6) / S.paso + 0.5)), bw = (L - 0.6) / nb, hasB = S.estilo === 0 && hash(sd * 91.7) < 0.42;
         for (let f = 0; f < nf; f++) for (let k = 0; k < nb; k++) {
           const u = 0.3 + (k + 0.5) * bw, y = S.base + f * f0; if (u < u0 + 0.4 || u > u1 - 0.4 || y < y0 + 0.5) continue; const r = hash(k * 13.7 + f * 71.3 + sd * 999);
@@ -134,6 +144,17 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
     try { const f = THREE.ShapeUtils.triangulateShape(ring, []), rc = hash(b.i % 3331) < 0.4 ? '#7b5a4c' : hash(b.i % 3331) < 0.8 ? '#8e8b84' : '#a9a69e'; const ex = pc(rc);
       for (const t of f) { const q = t.map((k) => [ring[k].x, G + roofY, ring[k].y]); props.tri((q[1][0] - q[0][0]) * (q[2][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[2][0] - q[0][0]) > 0 ? [q[0], q[2], q[1]] : q, [0, 1, 0], ex); } } catch { /* silueta rara */ }
     const cx = ring.reduce((s, q) => s + q.x / n, 0), cz = ring.reduce((s, q) => s + q.y / n, 0), long = info.reduce((m, w) => (w.L > (m?.L || 0) ? w : m), null), yaw = long?.yaw || 0;
+    // techo de tejas a cuatro aguas sobre el rectángulo que envuelve la casa (el tipo de techo real no está en los datos)
+    if (S.teja && long) {
+      const T = [long.nz, -long.nx], V = [-long.nx, -long.nz]; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9, ar = 0; ring.forEach((q, k) => { const r = ring[(k + 1) % n], a = q.x * T[0] + q.y * T[1], c = q.x * V[0] + q.y * V[1]; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, c); b1 = Math.max(b1, c); ar += q.x * r.y - r.x * q.y; });
+      if (Math.abs(ar / 2) / ((a1 - a0) * (b1 - b0)) > 0.7 && Math.min(a1 - a0, b1 - b0) < 16) {
+        a0 -= 0.45; a1 += 0.45; b0 -= 0.45; b1 += 0.45; const w = a1 - a0, d = b1 - b0, r = Math.min(w, d) / 2, rise = r * 0.52, y0 = H - 0.16, tc = lin(S.tejaC), P3 = (a, c, y) => [a * T[0] + c * V[0], G + y, a * T[1] + c * V[1]], sl = Math.hypot(r, rise);
+        const i0 = w > d ? [a0 + r, (b0 + b1) / 2] : [(a0 + a1) / 2, b0 + r], i1 = w > d ? [a1 - r, (b0 + b1) / 2] : [(a0 + a1) / 2, b1 - r];
+        const face = (A, B, C, E) => { const p = [P3(...A, y0), P3(...B, y0), P3(...C, y0 + rise), P3(...E, y0 + rise)], e1 = new THREE.Vector3(...p[1]).sub(new THREE.Vector3(...p[0])), L = e1.length(), e2 = new THREE.Vector3(...p[3]).sub(new THREE.Vector3(...p[0])), nn = e1.clone().cross(e2).normalize(), ux = e1.clone().normalize(), uv = p.flatMap((q) => { const v = new THREE.Vector3(...q).sub(new THREE.Vector3(...p[0])), u = v.dot(ux); return [u, Math.sqrt(Math.max(0, v.lengthSq() - u * u))]; }); if (nn.y < 0) nn.negate(); walls.quad(...p, nn.toArray(), { aDim: [L, sl, 0, 7], aPar: [3, 3, sd, 0], aCol: tc, aTrim: tc }, uv); };
+        const [p00, p10, p11, p01] = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]; if (w > d) { face(p00, p10, i1, i0); face(p11, p01, i0, i1); face(p10, p11, i1, i1); face(p01, p00, i0, i0); } else { face(p10, p11, i1, i0); face(p01, p00, i0, i1); face(p00, p10, i0, i0); face(p11, p01, i1, i1); }
+        if (hash(sd * 31) < 0.35) { const q = P3(a0 + w * 0.3, b0 + d * 0.35, 0); props.box(q[0], G + y0 + rise + 0.3, q[2], 0.6, 1.6, 0.6, yaw, pc('#8a4a34')); }
+      }
+    } else if (Z.barrio && H > 3 && hash(sd * 53) < 0.55) lathe(props, cx, G + H - 0.35, cz, [[0.6, 0.5], [0.6, 1.5], [0.3, 1.75], [0, 1.8]], pc(hash(sd * 71) < 0.5 ? '#b9bcbd' : '#3f6fa0'), 10);
     if (H > 14 && !S.mansarda) { props.box(cx, G + roofY + 1.6, cz, 4.2, 3.2, 3.6, yaw, pc(S.color)); if (hash(b.i % 557) < 0.6) lathe(props, cx + Math.cos(yaw) * 4.2, G + roofY, cz - Math.sin(yaw) * 4.2, [[0.95, 0.6], [0.95, 2.4], [0.4, 2.8], [0, 2.85]], pc('#9a9c9c'), 10); }
     if (S.mansarda) for (const w of info) { if (w.y0 > H - 2) continue; const m = S.mansarda, a = w.Q(w.u0, H), c = w.Q(w.u1, H), a2 = w.Q(w.u0, H + m.alto, -ins), c2 = w.Q(w.u1, H + m.alto, -ins), l = Math.hypot(ins, m.alto); props.quad(a, c, c2, a2, [w.nx * m.alto / l, ins / l, w.nz * m.alto / l], pc(m.color));
       if (w.street) for (let u = w.u0 + 2; u < w.u1 - 1; u += 3.6) { const q = w.Q(u, H + 1.35, -0.55); props.box(...q, 1.35, 1.9, 1.3, w.yaw, pc(trim)); const g = w.Q(u, H + 1.3, 0.11); props.box(...g, 0.85, 1.25, 0.02, w.yaw, pc('#1d2226', [0, 0])); } }
@@ -159,7 +180,6 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
       const wy = H - 2.6, wr = r1 + (r0 - r1) * 2.6 / H + 0.02; props.box(c + nx * wr, h0 + wy, c + nz * wr, 0.95, 1.5, 0.05, Math.atan2(nx, nz), pc('#20242a')); }
     props.box(c - r0 - 0.02, h0 + 1.15, c, 1.3, 2.3, 0.08, -Math.PI / 2, pc('#2b2620')); for (const [w, y, h] of [[11.2, -0.5, 1.04], [8.6, 0.1, 0.22]]) props.box(c, h0 + y, c, w, h, w, 0, pc('#cfcabd'));
   }
-  split(walls, M.facade, { cast: 1 });
   await pause();
 
   // ---------- equipos de aire y balcones sueltos (repetidos) ----------
@@ -175,15 +195,18 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
   const gr = new Bag({ aK: 1 });
   const UP = [0, 1, 0], flatPoly = (pts, y, k, holes = []) => { const V2 = (ps) => { const v = ps.map((q) => new THREE.Vector2(...q)); if (v.length > 2 && v[0].distanceTo(v.at(-1)) < 0.05) v.pop(); return v; }; let v = V2(pts); const hs = holes.map(V2); let f; try { f = THREE.ShapeUtils.triangulateShape(v, hs); } catch { return; } v = v.concat(...hs); for (const t of f) { const q = t.map((i) => [v[i].x, G + y, v[i].y]); const cw = (q[1][0] - q[0][0]) * (q[2][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[2][0] - q[0][0]) > 0; gr.tri(cw ? [q[0], q[2], q[1]] : q, UP, { aK: [k] }); } };
   const pairs = (f) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
-  { const R = 660, c = []; for (let k = 0; k < 40; k++) c.push([Z.x + Math.cos(k / 40 * Math.PI * 2) * R, Z.z + Math.sin(k / 40 * Math.PI * 2) * R]); flatPoly(c, -0.09, 8); flatPoly(c.map(([x, z]) => [Z.x + (x - Z.x) * (Z.r + 4) / R, Z.z + (z - Z.z) * (Z.r + 4) / R]), 0.012, 8); }
+  const baseK = Z.barrio ? 11 : 8;
+  { const R = Z.r + 140, c = []; for (let k = 0; k < 40; k++) c.push([Z.x + Math.cos(k / 40 * Math.PI * 2) * R, Z.z + Math.sin(k / 40 * Math.PI * 2) * R]); flatPoly(c, -0.09, baseK); flatPoly(c.map(([x, z]) => [Z.x + (x - Z.x) * (Z.r + 4) / R, Z.z + (z - Z.z) * (Z.r + 4) / R]), 0.012, baseK); }
   const strip = (ps, o0, o1, y, k) => { // franja entre dos corrimientos laterales
     const nr = ps.map((_, i) => { const a = ps[Math.max(0, i - 1)], b = ps[Math.min(ps.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
     for (let i = 1; i < ps.length; i++) { const A = ps[i - 1], B = ps[i], n0 = nr[i - 1], n1 = nr[i]; gr.quad([A[0] + n0[0] * o1, G + y, A[1] + n0[1] * o1], [B[0] + n1[0] * o1, G + y, B[1] + n1[1] * o1], [B[0] + n1[0] * o0, G + y, B[1] + n1[1] * o0], [A[0] + n0[0] * o0, G + y, A[1] + n0[1] * o0], UP, { aK: [k] }); }
   };
   const disc = (x, z, r, y, k) => { const c = []; for (let q = 0; q < 14; q++) c.push([x + Math.cos(q / 14 * 6.2832) * r, z + Math.sin(q / 14 * 6.2832) * r]); flatPoly(c, y, k); };
   const roads = Z.roads.map((r) => ({ ...r, ps: pairs(r.p) }));
+  // en el barrio, la vereda es una franja al costado de cada calle
+  if (Z.barrio) for (const r of roads) if (r.k === 0 && r.g) { const w = r.w + 3.5; strip(r.ps, -w, w, 0.022, 8); disc(...r.ps[0], w, 0.022, 8); disc(...r.ps.at(-1), w, 0.022, 8); }
   for (const r of roads) { if (r.k === 3) { strip(r.ps, -r.w, r.w, 0.075, 8); continue; } const w = r.w + 0.7, k = r.k === 1 ? 3 : r.k === 2 ? 6 : 0, y = r.k === 1 ? 0.094 : r.k === 2 ? 0.098 : 0.088; strip(r.ps, -w, w, y, k); if (k === 0) { disc(...r.ps[0], w, y, k); disc(...r.ps.at(-1), w, y, k); } }
-  const LAY = { parque: [0.03, 4], piso: [0.045, 8], adoquin: [0.05, 7], pasto: [0.064, 4], cantero: [0.068, 9] };
+  const LAY = { parque: [0.03, Z.barrio ? 11 : 4], piso: [0.045, 8], adoquin: [0.05, 7], pasto: [0.064, 4], cantero: [0.068, 9] };
   for (const a of Z.areas) { const [y, k] = LAY[a.k]; flatPoly(pairs(a.p), y, k, (a.h || []).map(pairs)); }
   // recorre una línea por distancia
   const walk = (ps, step, off, fn) => { let acc = 0, next = off; for (let i = 1; i < ps.length; i++) { const [x1, z1] = ps[i - 1], [x2, z2] = ps[i], L = Math.hypot(x2 - x1, z2 - z1); if (!L) continue; const ux = (x2 - x1) / L, uz = (z2 - z1) / L; while (next <= acc + L) { const s = next - acc; fn(x1 + ux * s, z1 + uz * s, ux, uz, next); next += step; } acc += L; } };
@@ -198,6 +221,8 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
   }
   function boxTop(x, z, ux, uz, l, w, y) { const px = -uz * w / 2, pz = ux * w / 2, hx = ux * l / 2, hz = uz * l / 2; return [[x - hx + px, G + y, z - hz + pz], [x + hx + px, G + y, z + hz + pz], [x + hx - px, G + y, z + hz - pz], [x - hx - px, G + y, z - hz - pz]]; }
   for (let k = 0; k < Z.bars.length; k += 3) { const a = Z.bars[k + 2]; mark(Z.bars[k], Z.bars[k + 1], -Math.sin(a), Math.cos(a), 3.4, 0.5, 1, 0.115); }
+  const H0 = { Z, D, G, gr, props, fine, walls, texts, pc, lin, lathe, pairs, strip, disc, flatPoly, mark, walk, lenOf, roads, cell, isRoad, hash, UP };
+  if (Z.id === 'hurlingham') hurlinghamGround(H0);
   split(gr, M.ground, { order: 1, rev: 1 }); // lo de arriba primero: así lo tapado no se calcula
   // lo que alguien cavó en la zona: se marca para que el suelo dibujado se abra ahí
   const HN = Z.r * 2 + 16, hx = Z.x - HN / 2, hz = Z.z - HN / 2, hole = keep(new THREE.DataTexture(new Uint8Array(HN * HN), HN, HN, THREE.RedFormat)); hole.unpackAlignment = 1; hole.needsUpdate = true; M.ground.uniforms.hMap.value = hole; M.ground.uniforms.hBox.value.set(hx, hz, HN, HN);
@@ -211,11 +236,12 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
   const mLeaf = M.leaf(leafTex);
   const crown = (seed, n, rx, ry, size) => { const g = new Bag({ aA: 1 }); for (let k = 0; k < n; k++) { const a = hash(seed + k * 1.7) * 6.283, v = hash(seed + k * 3.1) * 1.75 - 0.55, rr = 0.55 + 0.45 * hash(seed + k * 5.3), c = Math.sqrt(Math.max(0, 1 - Math.min(1, v * v))); const p = [Math.cos(a) * c * rx * rr, v * ry * rr, Math.sin(a) * c * rx * rr], l = Math.hypot(p[0] / rx, p[1] / ry, p[2] / rx) || 1, N = [p[0] / rx / l * 0.8, p[1] / ry / l * 0.8 + 0.35, p[2] / rx / l * 0.8];
     const A = new THREE.Vector3(hash(seed + k * 7.7) - 0.5, hash(seed + k * 9.1) - 0.5, hash(seed + k * 11.3) - 0.5).normalize(), Bv = A.clone().cross(new THREE.Vector3(...N)).normalize(), s = size * (0.75 + 0.5 * hash(seed + k * 13.9)), q = (i, j) => [p[0] + (A.x * i + Bv.x * j) * s, p[1] + (A.y * i + Bv.y * j) * s, p[2] + (A.z * i + Bv.z * j) * s]; g.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), N, { aA: [Math.min(1, Math.max(0, rr * 0.6 + v * 0.35 + 0.1))] }); } return g.geo(); };
-  const trunk = (bulge) => { const g = new Bag({ aCol: 3, aE: 2 }), c = pc(bulge ? '#77705a' : '#4a3d32'); if (bulge) { g.tube([0, 0, 0], [0, 1.2, 0], 0.24, 0.40, c, 8); g.tube([0, 1.2, 0], [0, 3.4, 0], 0.40, 0.16, c, 8); } else g.tube([0, 0, 0], [0.12, 3.2, 0], 0.26, 0.17, c, 7); for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.4; g.tube([0.1, 2.9, 0], [Math.cos(a) * 1.7, 5.2, Math.sin(a) * 1.7], 0.12, 0.05, c, 5); } return g.geo(); };
+  const trunk = (bulge) => { const g = new Bag({ aCol: 3, aE: 2 }), c = pc(bulge === true ? '#77705a' : bulge === 2 ? '#a39a86' : '#4a3d32'); if (bulge === true) { g.tube([0, 0, 0], [0, 1.2, 0], 0.24, 0.40, c, 8); g.tube([0, 1.2, 0], [0, 3.4, 0], 0.40, 0.16, c, 8); } else g.tube([0, 0, 0], [0.12, 3.2, 0], 0.26, 0.17, c, 7); for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.4; g.tube([0.1, 2.9, 0], [Math.cos(a) * 1.7, 5.2, Math.sin(a) * 1.7], 0.12, 0.05, c, 5); } return g.geo(); };
   const inZ = D.trees.filter((t) => Math.hypot(t[0] - Z.x, t[1] - Z.z) < Z.r && !isRoad(cell(t[0], t[1])));
   const KIND = [{ n: 120, rx: 3.4, ry: 2.9, s: 0.70, y: 6.4, c: ['#4f6b2a', '#5d7a30', '#48622a'] }, { n: 110, rx: 3.3, ry: 2.3, s: 0.66, y: 6.0, c: ['#5f7f38', '#6b8a3d', '#6f8f4a'] }, { n: 150, rx: 4.6, ry: 2.7, s: 0.80, y: 7.2, c: ['#4a6a26', '#557730', '#3f5c22'] }, { n: 90, rx: 2.8, ry: 2.4, s: 0.60, y: 6.0, c: ['#5b7a36', '#668541'] }];
-  KIND.forEach((K, k) => { const L = inZ.filter((t) => Math.min(3, t[2]) === k); const sc = (t) => (t[3] ? Math.max(0.7, Math.min(1.7, t[3] / 9)) : 0.85 + hash(t[0] * 3.3 + t[1]) * 0.45), set = (y) => (X, t) => { const s = sc(t); X.position.set(t[0] + 0.5, G + y * s, t[1] + 0.5); X.rotation.set(0, hash(t[0] + t[1] * 7) * 6.283, 0); X.scale.setScalar(s); };
-    const tint = (C, t) => C.set(K.c[Math.floor(hash(t[0] * 1.9 + t[1] * 0.7) * K.c.length)]), pos = (t) => t; instBy(crown(k * 100 + 1, K.n, K.rx, K.ry, K.s), mLeaf, L, pos, set(K.y), tint, { far: 150 }); instBy(crown(k * 100 + 1, Math.round(K.n * 0.3), K.rx, K.ry, K.s * 1.75), mLeaf, L, pos, set(K.y), tint, { near: 150 }); instBy(trunk(k === 3), M.prop, L, pos, set(0), null, { far: 330 });
+  if (Z.barrio) for (const k of KIND) { k.n = Math.round(k.n * 1.5); k.s *= 0.78; }
+  KIND.forEach((K, k) => { const L = inZ.filter((t) => Math.min(3, t[2]) === k); const sc = (t) => (t[3] ? Math.max(0.7, Math.min(1.7, t[3] / 9)) : (0.85 + hash(t[0] * 3.3 + t[1]) * 0.45) * (Z.barrio ? 1.3 : 1)), set = (y) => (X, t) => { const s = sc(t); X.position.set(t[0] + 0.5, G + y * s, t[1] + 0.5); X.rotation.set(0, hash(t[0] + t[1] * 7) * 6.283, 0); X.scale.setScalar(s); };
+    const tint = (C, t) => C.set(K.c[Math.floor(hash(t[0] * 1.9 + t[1] * 0.7) * K.c.length)]), pos = (t) => t; instBy(crown(k * 100 + 1, K.n, K.rx, K.ry, K.s), mLeaf, L, pos, set(K.y), tint, { far: Z.barrio ? 80 : 150 }); instBy(crown(k * 100 + 1, Math.round(K.n * 0.3), K.rx, K.ry, K.s * 1.75), mLeaf, L, pos, set(K.y), tint, { near: Z.barrio ? 80 : 150 }); instBy(trunk(k === 3 ? true : k === 0 && Z.barrio ? 2 : false), M.prop, L, pos, set(0), null, { far: 330 });
     instBy(new THREE.SphereGeometry(1, 8, 6).scale(K.rx * 0.86, K.ry * 0.86, K.rx * 0.86), M.prop, L, pos, set(K.y), null, { layer: 2 }); });
   await pause();
 
@@ -232,7 +258,7 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
   }
   // postes de luz de la 9 de Julio y las avenidas (ubicación aproximada: uno cada 32 m, alternados); luz LED fría como los reales
   const lampsAt = [];
-  for (const r of roads) { if (!r.g || r.k || !/9 de Julio|Corrientes|Cerrito|Pellegrini|Sáenz Peña|Córdoba|Lavalle|Sarmiento|Perón|Tucumán|Viamonte|Mitre|Suipacha|Esmeralda|Libertad|Talcahuano/.test(r.n || '')) continue; const big = /9 de Julio/.test(r.n); walk(r.ps, big ? 30 : 26, 9, (x, z, ux, uz, s) => { const sd = Math.round(s / 26) % 2 ? 1 : -1; for (const q of [sd, -sd]) { let d = r.w + 1.3; const X = x - uz * d * q, W = z + ux * d * q; if (!walkable(X, W) || lampsAt.some((l) => Math.hypot(l[0] - X, l[1] - W) < 15)) continue; lampsAt.push([X, W, uz * q, -ux * q, big ? 10.5 : 8]); break; } }); }
+  for (const r of roads) { if (!r.g || r.k || !/9 de Julio|Corrientes|Cerrito|Roca|Vergara|Católica|Mendoza|Güemes|Belgrano|O'Brien|Luzuriaga|Escalada|Newbery|Bosch|Delfor|Pellegrini|Sáenz Peña|Córdoba|Lavalle|Sarmiento|Perón|Tucumán|Viamonte|Mitre|Suipacha|Esmeralda|Libertad|Talcahuano/.test(r.n || '')) continue; const big = /9 de Julio/.test(r.n); walk(r.ps, big ? 30 : 26, 9, (x, z, ux, uz, s) => { const sd = Math.round(s / 26) % 2 ? 1 : -1; for (const q of [sd, -sd]) { let d = r.w + 1.3; const X = x - uz * d * q, W = z + ux * d * q; if (!walkable(X, W) || lampsAt.some((l) => Math.hypot(l[0] - X, l[1] - W) < 15)) continue; lampsAt.push([X, W, uz * q, -ux * q, big ? 10.5 : 8]); break; } }); }
   for (const [x, z, dx, dz, h] of lampsAt) { props.tube([x, G, z], [x, G + h, z], 0.1, 0.06, pc(grey), 7); props.tube([x, G + h, z], [x + dx * 1.9, G + h + 0.25, z + dz * 1.9], 0.045, 0.04, pc(grey), 5); props.box(x + dx * 2.2, G + h + 0.27, z + dz * 2.2, 0.3, 0.09, 0.8, Math.atan2(dx, dz), pc('#5a5e62')); props.box(x + dx * 2.2, G + h + 0.215, z + dz * 2.2, 0.26, 0.02, 0.7, Math.atan2(dx, dz), pc('#fff1dc', [5.5, 0]), true); }
   // charcos de luz en el piso, bajo cada farol
   { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = keep(new THREE.CanvasTexture(c)); const m = keep(new THREE.MeshBasicMaterial({ map: t, color: 0xffd9a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10, fog: false })); const p = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m, lampsAt, (X, l) => { X.position.set(l[0] + l[2] * 2.2, G + 0.15, l[1] + l[3] * 2.2); X.rotation.set(0, 0, 0); X.scale.setScalar(l[4] * 2.4); }); p.userData.pool = m; M.pool = m; }
@@ -250,6 +276,7 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
 
   // ---------- Metrobús: andén, columnas negras inclinadas, techo de vidrio, faja amarilla y nombre ----------
   for (const pl of Z.plats) {
+    if (pl.tren) continue;
     const ps = pairs(pl.p); const xs = ps.map((q) => q[0]), zs = ps.map((q) => q[1]), z0 = Math.min(...zs), z1 = Math.max(...zs), cx = (Math.min(...xs) + Math.max(...xs)) / 2, w = Math.max(...xs) - Math.min(...xs), L = z1 - z0; if (L < 20 || w > 14) continue;
     props.box(cx, G + 0.14, (z0 + z1) / 2, w, 0.28, L, 0, pc('#8c8a85')); for (const s of [-1, 1]) props.box(cx + s * (w / 2 - 0.25), G + 0.285, (z0 + z1) / 2, 0.4, 0.02, L, 0, pc('#c99a1a'));
     const B = '#2c2826'; for (let z = z0 + 6; z < z1 - 4; z += 4) for (const s of [-1, 1]) { const hx = Math.min(0.55, w / 4) * s; props.tube([cx + hx, G + 0.28, z], [cx + hx * 1.15, G + 2.7, z], 0.13, 0.1, pc(B), 5); props.tube([cx + hx * 1.15, G + 2.7, z], [cx + s * w * 0.62, G + 3.55, z], 0.1, 0.05, pc(B), 5); }
@@ -259,6 +286,13 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
   }
 
   // ---------- la Plaza de la República ----------
+  if (Z.id === 'hurlingham') {
+    const H = { ...H0, instBy, M, crown, mLeaf }; hurlinghamScene(H);
+    if (H.extraTrees) { const K = KIND[0], set = (y) => (X, t) => { X.position.set(t[0], G + y * 1.05, t[2]); X.rotation.set(0, t[0], 0); X.scale.setScalar(1.05); }, at2 = (t) => [t[0], t[2]]; instBy(crown(9, K.n, K.rx, K.ry, K.s), mLeaf, H.extraTrees, at2, set(K.y), (C) => C.set('#557a30')); instBy(trunk(false), M.prop, H.extraTrees, at2, set(0)); }
+    { const K = KIND[3], at2 = (t) => [t[0], t[2]], sc = (t) => 0.5 + hash(t[0] * 3 + t[2]) * 0.45, set = (y) => (X, t) => { const s = sc(t); X.position.set(t[0], G + y * s, t[2]); X.rotation.set(0, t[0], 0); X.scale.setScalar(s); }; instBy(crown(23, 90, K.rx, K.ry, K.s), mLeaf, H.gardens, at2, set(K.y - 0.6), (C, t) => C.set(['#4f7030', '#5f7f38', '#3f5f2a', '#6b8246'][Math.floor(hash(t[2]) * 4)]), { far: 230 }); instBy(trunk(false), M.prop, H.gardens, at2, set(0), undefined, { far: 170 }); }
+    for (const l of H.plazaLamps) lampsAt.push([l[0], l[1], 0, 0, 5]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(H.wires, 3)); const w = new THREE.LineSegments(keep(g), keep(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying float d; void main(){ vec4 v = modelViewMatrix * vec4(position, 1.); d = length(v.xyz); gl_Position = projectionMatrix * v; }', fragmentShader: 'varying float d; void main(){ gl_FragColor = vec4(.012, .013, .015, .62 * smoothstep(150., 18., d)); }' }))); w.frustumCulled = false; grp.add(w);
+  }
   if (Z.id === 'obelisco') {
     const flagTex = (kind) => { const c = document.createElement('canvas'); c.width = 192; c.height = 120; const x = c.getContext('2d'); if (kind === 0) { x.fillStyle = '#74acdf'; x.fillRect(0, 0, 192, 120); x.fillStyle = '#fff'; x.fillRect(0, 40, 192, 40); x.fillStyle = '#e8a90c'; x.beginPath(); x.arc(96, 60, 11, 0, 7); x.fill(); for (let k = 0; k < 16; k++) { x.save(); x.translate(96, 60); x.rotate(k * Math.PI / 8); x.fillRect(10, -1.4, 9, 2.8); x.restore(); } } else { x.fillStyle = '#fff'; x.fillRect(0, 0, 192, 120); x.fillStyle = '#d6a419'; x.beginPath(); x.ellipse(96, 62, 20, 27, 0, 0, 7); x.fill(); x.fillStyle = '#5b8fc0'; x.beginPath(); x.ellipse(96, 62, 15, 21, 0, 0, 7); x.fill(); x.fillStyle = '#3b2b20'; x.fillRect(88, 60, 16, 7); x.fillStyle = '#fff'; x.fillRect(91, 48, 10, 11); } const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; return t; };
     M.flags = [];
@@ -275,7 +309,7 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
     // graderías del anfiteatro al sur, siguiendo el arco del mapa
     for (let k = 0; k < 4; k++) for (let a = -0.95; a <= 0.95; a += 0.095) { const R = 19 + k * 1.5, x = 4 + Math.sin(a) * R, z = 23 + Math.cos(a) * R * 0.62; props.box(x, G + 0.22 + k * 0.2, z, R * 0.1, 0.44 + k * 0.4, 1.4, a * 0.75, pc('#c9c5ba')); }
   }
-  split(props, M.prop, { cast: 1 }); split(fine, M.prop, { far: 190 }); add(leds.geo(), M.led);
+  split(walls, M.facade, { cast: 1 }); split(props, M.prop, { cast: 1 }); split(fine, M.prop, { far: Z.barrio ? 120 : 190 }); add(leds.geo(), M.led);
   await pause();
 
   // ---------- carteles de los locales (nombres reales del mapa) ----------
@@ -289,11 +323,13 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
 
   // ---------- matas de pasto y formios de los canteros (los que se ven al pie del Obelisco) ----------
   { const blades = (n, h, w, lean) => { const g = new Bag({ aCol: 3, aE: 2 }); for (let k = 0; k < n; k++) { const a = hash(k * 3.3) * 6.283, r = hash(k * 1.1) * 0.16, l = h * (0.7 + 0.5 * hash(k * 5.1)), dx = Math.cos(a) * lean * l, dz = Math.sin(a) * lean * l, px = Math.cos(a) * r, pz = Math.sin(a) * r, sx = -Math.sin(a) * w, sz = Math.cos(a) * w; g.tri([[px - sx, 0, pz - sz], [px + sx, 0, pz + sz], [px + dx, l, pz + dz]], [Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4], { aCol: [2, 2, 2], aE: E0 }); } return g.geo(); };
-    const grass = [], phor = []; for (const a of Z.areas) { if (a.k === 'piso' || a.k === 'adoquin') continue; const p = pairs(a.p), xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); const inP = (x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }; for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.55) for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.55) { const X = x + hash(x * 7 + z) * 0.5, W = z + hash(z * 5 + x) * 0.5; if (!inP(X, W) || cell(X, W) !== 2 || Math.hypot(X, W) > 260 || Math.hypot(X, W) < 7) continue; const v = Math.sin(X * 0.21) + Math.cos(W * 0.17 + X * 0.1); if (v > 1.05 && Math.hypot(X, W) < 90) { if (hash(X * 3 + W) < 0.30) phor.push([X, W, 0.8 + hash(X) * 0.5]); } else if (grass.length < 11000 && (Math.hypot(X, W) < 120 || hash(X * 1.7 + W * 2.3) < 0.35)) grass.push([X, W, v < -0.9 ? 1.9 : 0.75]); } }
+    const grass = [], phor = []; for (const a of Z.areas) { if (a.k === 'piso' || a.k === 'adoquin') continue; const p = pairs(a.p), xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); const inP = (x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }; for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.55) for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.55) { const X = x + hash(x * 7 + z) * 0.5, W = z + hash(z * 5 + x) * 0.5; if (!inP(X, W) || cell(X, W) !== 2 || Math.hypot(X, W) > 260 || Math.hypot(X, W) < 7) continue; const v = Math.sin(X * 0.21) + Math.cos(W * 0.17 + X * 0.1); if (v > 1.05 && Math.hypot(X, W) < 90) { if (hash(X * 3 + W) < (Z.barrio ? 0.035 : 0.30)) phor.push([X, W, 0.8 + hash(X) * 0.5]); } else if (grass.length < 11000 && (Math.hypot(X, W) < 120 || hash(X * 1.7 + W * 2.3) < 0.35)) grass.push([X, W, v < -0.9 ? 1.9 : 0.75]); } }
     const set = (X, [x, z, s]) => { X.position.set(x, G + 0.04, z); X.rotation.set(0, hash(x * 3 + z) * 6, 0); X.scale.setScalar(s); };
-    instBy(blades(9, 0.42, 0.02, 0.35), M.prop, grass, (q) => q, set, (C, q) => C.set(q[2] > 1 ? '#6f8f45' : ['#5b8a2c', '#6a9636', '#4c7a26'][Math.floor(hash(q[0] * 7) * 3)]), { far: 110 }); instBy(blades(26, 1.25, 0.035, 0.42), M.prop, phor, (q) => q, set, (C, q) => C.set(['#5a3036', '#6b3a3c', '#4a2a30'][Math.floor(hash(q[1] * 7) * 3)])); }
+    instBy(blades(9, 0.42, 0.02, 0.35), M.prop, grass, (q) => q, set, (C, q) => C.set(q[2] > 1 ? '#6f8f45' : ['#5b8a2c', '#6a9636', '#4c7a26'][Math.floor(hash(q[0] * 7) * 3)]), { far: 110 }); if (Z.barrio) instBy(crown(77, 46, 0.75, 0.55, 0.30), mLeaf, phor, (q) => q, (X, [x, z, s]) => { X.position.set(x, G + 0.45 * s, z); X.rotation.set(0, x, 0); X.scale.setScalar(s); }, (C, q) => C.set(['#4a6a30', '#5a7a3a', '#3f5a2c'][Math.floor(hash(q[1] * 7) * 3)]), { far: 170 }); // arbustos
+    else instBy(blades(26, 1.25, 0.035, 0.42), M.prop, phor, (q) => q, set, (C, q) => C.set(['#5a3036', '#6b3a3c', '#4a2a30'][Math.floor(hash(q[1] * 7) * 3)])); }
 
-  const traffic = createTraffic({ Z, M, roads, grp, G, keep, Bag, pc, lathe, heads, cell });
+  const trains = Z.rails?.length ? createTrains({ Z, M, grp, G, keep, Bag, pc, props: null }) : null;
+  const traffic = createTraffic({ Z, M, roads, grp, G, keep, Bag, pc, lathe, heads, cell, instBy, trains });
 
   // ---------- sombra de toda la zona: se rehace cuando el sol se movió ----------
   const sun = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1800); sun.layers.set(2);
@@ -311,20 +347,22 @@ export async function createDetalle(ctx, D, Zm, GROUND) {
   }
 
   scene.add(grp);
-  const api = { Z, grp, M, inside: false };
+  const api = { Z, grp, M, inside: false, trains };
   api.update = (dt, p, cam) => {
     const d = Math.hypot(p.x - Z.x, p.z - Z.z); api.inside = d < Z.r + 60; grp.visible = d < Z.r + 260;
     const day = Math.min(1, Math.max(0, (U.daylight.value - 0.12) / 0.45)), night = 1 - day; M.base.night.value = night; api.night = night; if (M.pool) { M.pool.opacity = night * 0.55; M.pool.visible = night > 0.02; }
     if (!grp.visible) { U.zOn.value = 0; return; }
-    if (api.inside) { const f = Math.max(U.fogFar.value, 640 - d * 0.9); if (U.fogFar.value > 60 && U.rain.value < 0.3) { U.fogNear.value = f * 0.5; U.fogFar.value = f; U.fogHeight.value = 0; } } else U.fogHeight.value = 1;
+    if (api.inside) { const f = Math.max(U.fogFar.value, Z.r + 120 - d * 0.9); if (U.fogFar.value > 60 && U.rain.value < 0.3) { U.fogNear.value = f * 0.5; U.fogFar.value = f; U.fogHeight.value = 0; } } else U.fogHeight.value = 1;
     scanT -= dt; if (scanT < 0) { scanT = 2; scan(); }
     for (const b of blocks) { const q = Math.hypot(b.x - p.x, b.z - p.z); b.m.visible = q < b.far && q >= b.near; }
     // los bloques de la zona quedan debajo de lo dibujado: de lejos no hace falta mostrarlos (salvo donde alguien construyó)
     for (const c of W0.chunks.values()) if (c.meshSolid) { const x = c.cx * 16 + 8, z = c.cz * 16 + 8; c.meshSolid.visible = c.modified || Math.hypot(x - p.x, z - p.z) < 40 || Math.hypot(x - Z.x, z - Z.z) > Z.r - 14; }
     const t = U.time.value;
     for (const m of M.flags || []) { const a = m.geometry.attributes.position, o = m.userData.o; for (let i = 0; i < a.count; i++) { const x = o[i * 3], k = x / 5.5; a.array[i * 3 + 2] = Math.sin(x * 1.5 - t * 4.2) * 0.32 * k + Math.sin(x * 0.7 - t * 2.3) * 0.25 * k; a.array[i * 3 + 1] = o[i * 3 + 1] - k * k * 0.35 + Math.sin(x * 1.1 - t * 3) * 0.06 * k; } a.needsUpdate = true; m.rotation.y = -Math.atan2(U.wind.value.y, U.wind.value.x || 0.01); }
-    traffic.update(dt, p, night);
+    trains?.update(dt, p, night); traffic.update(dt, p, night);
   };
+  // la iglesia y las fachadas con ficha ya tenían su dibujo: pasan a la misma luz y a las mismas sombras de la zona
+  api.relight = (groups) => { for (const g of groups) { const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()); if (Math.hypot(c.x - Z.x, c.z - Z.z) > Z.r) continue; g.traverse((o) => { if (!o.isMesh || !o.material) return; const one = (m) => (m.isMeshLambertMaterial ? (m.userData.zona ||= keep(M.mapped({ map: m.map, color: m.color, alphaTest: m.alphaTest }))) : m); o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); o.layers.enable(2); }); } };
   api.preRender = (p) => { if (grp.visible) shadow(p); };
   api.dispose = () => { W0.setBlock = setB; for (const c of W0.chunks.values()) if (c.meshSolid) c.meshSolid.visible = true; scene.remove(grp); grp.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); for (const o of disp) o.dispose?.(); for (const m of [M.facade, M.ground, M.prop, M.led, mLeaf]) m.dispose(); srt.dispose(); U.zOn.value = 0; U.fogHeight.value = 1; };
   return api;

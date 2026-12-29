@@ -204,6 +204,7 @@ export function buildHitos(D, G, scene) {
     items.push({ L, grp, disp });
   }
   return {
+    groups: items.map((i) => i.grp),
     // sólo dentro de la distancia de dibujo (si no, flota sobre el terreno que todavía no se cargó)
     update(p, far = 700) { for (const it of items) it.grp.visible = Math.hypot(p.pos.x - it.L.x, p.pos.z - it.L.z) < far; },
     dispose() {

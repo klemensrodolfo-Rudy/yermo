@@ -52,14 +52,15 @@ export function makePorteno(gen) {
     if (c === ANDEN) {
       put(G, CONC);
       let edge = false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(D, x + dx, z + dz); if (j >= 0 && D.cls[j] === VIAS) edge = true; }
-      put(G + 1, edge ? YELLOW : CONC);
+      put(G + 1, D.detail?.some((q) => Math.hypot(x - q.x, z - q.z) < q.r) ? INVISIBLE : edge ? YELLOW : CONC);
       return;
     }
     // hitos modelados a mano (la iglesia Santa Trinidad en Hurlingham)
     if (c === HITO) {
       for (const L of D.landmarks || []) {
         const a = (x - L.x) * L.u[0] + (z - L.z) * L.u[1], b = (x - L.x) * L.v[0] + (z - L.z) * L.v[1];
-        if (a >= 6 && a <= 28 && b >= 6 && b <= 30) { hitoColumn(L.kind, a, b, put, G); return; }
+        // en la zona con detalle fino el hito va todo dibujado: los bloques quedan sólo como choque
+        if (a >= 6 && a <= 28 && b >= 6 && b <= 30) { hitoColumn(L.kind, a, b, D.detail?.length ? (y, id) => put(y, y > G ? INVISIBLE : id) : put, G); return; }
       }
       put(G, 2); return;
     }
@@ -68,7 +69,7 @@ export function makePorteno(gen) {
     if (c === EDIF && D.mat[i] === MACIZO) { for (let y = G; y <= G + D.hgt[i]; y++) put(y, CONC); return; }
     if (c !== EDIF) {
       put(G, SURFACE[c] ?? 1150);
-      if (c === VIAS) put(G + 1, 101);
+      if (c === VIAS && !D.detail?.some((q) => Math.hypot(x - q.x, z - q.z) < q.r)) put(G + 1, 101);
       // faroles reales (los que están cargados en el mapa)
       const lamps = D.lampGrid.get(Math.floor(x / 8) + ',' + Math.floor(z / 8));
       if (lamps && !D.detail?.some((q) => Math.hypot(x - q.x, z - q.z) < q.r)) for (const [lx, lz] of lamps) if (lx === x && lz === z) { for (let y = G + 1; y <= G + 5; y++) put(y, POST); put(G + 6, LAMP); }
